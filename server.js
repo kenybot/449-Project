@@ -1,13 +1,17 @@
 require('dotenv').config();
 
+const http = require('http');
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const { Server } = require('socket.io');
 
 const Project = require('./models/Project');
 const projectRoutes = require('./routes/projectRoutes');
 const gameRoutes = require('./routes/gameRoutes');
 const authRoutes = require('./routes/authRoutes');
+const architectRoutes = require('./routes/architectRoutes');
+const exportRoutes = require('./routes/exportRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -18,6 +22,32 @@ const MONGODB_URI =
 app.use(cors());
 app.use(express.json());
 
+// Wrap Express in an HTTP server so Socket.IO can share the same port.
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: '*' } });
+
+// Make io available to routes via req.app.get('io') for broadcasting.
+app.set('io', io);
+
+// Real-time: clients join a room per project and get live updates.
+io.on('connection', (socket) => {
+  console.log('[socket] client connected:', socket.id);
+
+  socket.on('join_project', (projectId) => {
+    socket.join(`project_${projectId}`);
+    console.log(`[socket] ${socket.id} joined project_${projectId}`);
+  });
+
+  // A client pushed a node change; relay it to others in the same room.
+  socket.on('node_updated', ({ projectId, node }) => {
+    socket.to(`project_${projectId}`).emit('node_updated', node);
+  });
+
+  socket.on('disconnect', () => {
+    console.log('[socket] client disconnected:', socket.id);
+  });
+});
+
 // Routes
 app.get('/', (req, res) => {
   res.json({ message: 'Game Architect API is running' });
@@ -26,6 +56,8 @@ app.get('/', (req, res) => {
 app.use('/api/projects', projectRoutes);
 app.use('/api/games', gameRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/architect', architectRoutes);
+app.use('/api/export', exportRoutes);
 
 // Insert a sample project if the collection is empty, so there's data to
 // show in Postman right away.
@@ -55,7 +87,7 @@ async function start() {
 
     await seedProjects();
 
-    app.listen(PORT, () => {
+    server.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
     });
   } catch (err) {

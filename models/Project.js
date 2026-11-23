@@ -19,6 +19,13 @@ const projectSchema = new mongoose.Schema({
     type: Array,
     default: [],
   },
+  // The user who created this project. Optional for the seed sample,
+  // required in practice once a logged-in user creates projects.
+  owner: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
   createdAt: {
     type: Date,
     default: Date.now,
