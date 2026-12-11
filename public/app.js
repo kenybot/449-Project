@@ -330,6 +330,10 @@ function renderGraph(nodes) {
     item.innerHTML = `<span class="dot" style="background:${TYPE_COLORS[t]}"></span>${t}`;
     legend.appendChild(item);
   });
+  const hint = document.createElement('span');
+  hint.className = 'graph-hint';
+  hint.textContent = 'Click the graph to enlarge';
+  legend.appendChild(hint);
   wrap.appendChild(legend);
 
   // --- layout: group nodes into columns by type ---
@@ -447,9 +451,219 @@ function renderGraph(nodes) {
 
   const scroller = document.createElement('div');
   scroller.className = 'graph-scroll';
+  scroller.title = 'Click to enlarge';
+  scroller.tabIndex = 0;
+  scroller.setAttribute('role', 'button');
+  scroller.setAttribute('aria-label', 'Open the architecture graph in a larger, zoomable view');
   scroller.appendChild(svg);
+  scroller.addEventListener('click', () => openGraphViewer(svg));
+  scroller.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openGraphViewer(svg);
+    }
+  });
   wrap.appendChild(scroller);
   return wrap;
+}
+
+// ---------- full-screen graph viewer (zoom + pan) ----------
+// Opened by clicking a graph. Mouse wheel / pinch zooms toward the cursor,
+// drag pans, and the toolbar has zoom in/out, Fit and 100% buttons.
+// Keyboard: + / - zoom, 0 fit, 1 actual size, arrows pan, Esc closes.
+function openGraphViewer(sourceSvg) {
+  if (document.querySelector('.graph-viewer')) return;
+
+  const vb = sourceSvg.viewBox.baseVal;
+  const W = vb.width;
+  const H = vb.height;
+  const MIN_SCALE = 0.1;
+  const MAX_SCALE = 6;
+  const previouslyFocused = document.activeElement;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'graph-viewer';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', 'Architecture graph viewer');
+  overlay.innerHTML = `
+    <div class="gv-toolbar">
+      <span class="gv-hint">Scroll to zoom · drag to move</span>
+      <button type="button" class="btn btn-ghost small" data-act="out" aria-label="Zoom out">−</button>
+      <span class="gv-zoom" aria-live="polite">100%</span>
+      <button type="button" class="btn btn-ghost small" data-act="in" aria-label="Zoom in">+</button>
+      <button type="button" class="btn btn-ghost small" data-act="fit">Fit</button>
+      <button type="button" class="btn btn-ghost small" data-act="actual">100%</button>
+      <button type="button" class="btn btn-primary small" data-act="close" aria-label="Close viewer">Close ✕</button>
+    </div>
+    <div class="gv-stage"><div class="gv-canvas"></div></div>`;
+
+  const stage = overlay.querySelector('.gv-stage');
+  const canvas = overlay.querySelector('.gv-canvas');
+  const zoomLabel = overlay.querySelector('.gv-zoom');
+
+  // Clone the diagram at its natural pixel size so it stays sharp when zoomed.
+  const svg = sourceSvg.cloneNode(true);
+  svg.removeAttribute('style');
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H);
+  canvas.style.width = `${W}px`;
+  canvas.style.height = `${H}px`;
+  canvas.appendChild(svg);
+
+  let scale = 1;
+  let x = 0;
+  let y = 0;
+  let fitted = true; // keep re-fitting on resize until the user zooms or pans
+
+  function apply() {
+    canvas.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+  }
+
+  function fit() {
+    const r = stage.getBoundingClientRect();
+    scale = Math.min(Math.max(Math.min((r.width - 40) / W, (r.height - 40) / H), MIN_SCALE), 3);
+    x = (r.width - W * scale) / 2;
+    y = (r.height - H * scale) / 2;
+    fitted = true;
+    apply();
+  }
+
+  // Zoom by `factor`, keeping the point (cx, cy) in the stage fixed.
+  function zoomAt(factor, cx, cy) {
+    const next = Math.min(Math.max(scale * factor, MIN_SCALE), MAX_SCALE);
+    const k = next / scale;
+    x = cx - (cx - x) * k;
+    y = cy - (cy - y) * k;
+    scale = next;
+    fitted = false;
+    apply();
+  }
+
+  function zoomCenter(factor) {
+    const r = stage.getBoundingClientRect();
+    zoomAt(factor, r.width / 2, r.height / 2);
+  }
+
+  function actualSize() {
+    const r = stage.getBoundingClientRect();
+    zoomAt(1 / scale, r.width / 2, r.height / 2);
+  }
+
+  // --- mouse wheel / trackpad ---
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const r = stage.getBoundingClientRect();
+      zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+    },
+    { passive: false }
+  );
+
+  // --- drag to pan, two fingers to pinch ---
+  const pointers = new Map();
+  let pinchDist = 0;
+  stage.addEventListener('pointerdown', (e) => {
+    stage.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    stage.classList.add('grabbing');
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, cur);
+    if (pointers.size === 1) {
+      x += cur.x - prev.x;
+      y += cur.y - prev.y;
+      fitted = false;
+      apply();
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const r = stage.getBoundingClientRect();
+      if (pinchDist) zoomAt(dist / pinchDist, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+      pinchDist = dist;
+    }
+  });
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
+    pinchDist = 0;
+    if (!pointers.size) stage.classList.remove('grabbing');
+  };
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
+  stage.addEventListener('dblclick', (e) => {
+    const r = stage.getBoundingClientRect();
+    zoomAt(2, e.clientX - r.left, e.clientY - r.top);
+  });
+
+  // --- toolbar ---
+  function close() {
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onResize);
+    document.body.classList.remove('no-scroll');
+    overlay.remove();
+    if (previouslyFocused && previouslyFocused.focus) previouslyFocused.focus();
+  }
+  const actions = {
+    in: () => zoomCenter(1.25),
+    out: () => zoomCenter(1 / 1.25),
+    fit,
+    actual: actualSize,
+    close,
+  };
+  overlay.querySelector('.gv-toolbar').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (btn) actions[btn.dataset.act]();
+  });
+  // Click on the dark backdrop (not the diagram) also closes, as long as it wasn't a drag.
+  let downAt = null;
+  stage.addEventListener('pointerdown', (e) => (downAt = { x: e.clientX, y: e.clientY, t: e.target }));
+  stage.addEventListener('click', (e) => {
+    const moved = downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5;
+    if (!moved && e.target === stage) close();
+  });
+
+  // --- keyboard ---
+  function onKey(e) {
+    const step = 60;
+    if (e.key === 'Escape') return close();
+    if (e.key === '+' || e.key === '=') zoomCenter(1.25);
+    else if (e.key === '-' || e.key === '_') zoomCenter(1 / 1.25);
+    else if (e.key === '0') fit();
+    else if (e.key === '1') actualSize();
+    else if (e.key === 'ArrowLeft') ((x += step), (fitted = false), apply());
+    else if (e.key === 'ArrowRight') ((x -= step), (fitted = false), apply());
+    else if (e.key === 'ArrowUp') ((y += step), (fitted = false), apply());
+    else if (e.key === 'ArrowDown') ((y -= step), (fitted = false), apply());
+    else if (e.key === 'Tab') {
+      // keep keyboard focus inside the dialog
+      const btns = [...overlay.querySelectorAll('button')];
+      const first = btns[0];
+      const last = btns[btns.length - 1];
+      if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last.focus());
+      else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus());
+      return;
+    } else return;
+    e.preventDefault();
+  }
+  function onResize() {
+    if (fitted) fit();
+  }
+  document.addEventListener('keydown', onKey);
+  window.addEventListener('resize', onResize);
+
+  document.body.classList.add('no-scroll');
+  document.body.appendChild(overlay);
+  fit();
+  overlay.querySelector('[data-act="close"]').focus();
 }
 
 function truncate(str, n) {
