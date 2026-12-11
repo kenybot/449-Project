@@ -1,14 +1,16 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const httpError = require('../utils/httpError');
 
-// Checks for a "Authorization: Bearer <token>" header, verifies the
-// token, and attaches the matching user to req.user.
+// Checks for an "Authorization: Bearer <token>" header, verifies the
+// token, and attaches the matching user (fresh from the DB, so role
+// changes take effect immediately) to req.user.
 async function authMiddleware(req, res, next) {
   try {
     const header = req.headers.authorization;
 
     if (!header || !header.startsWith('Bearer ')) {
-      return res.status(401).json({ message: 'No token provided' });
+      return next(httpError(401, 'No token provided'));
     }
 
     const token = header.split(' ')[1];
@@ -17,22 +19,49 @@ async function authMiddleware(req, res, next) {
     // Look up the user and drop the password field from the result.
     const user = await User.findById(decoded.id).select('-password');
     if (!user) {
-      return res.status(401).json({ message: 'User not found' });
+      return next(httpError(401, 'User not found'));
     }
 
     req.user = user;
     next();
   } catch (err) {
-    return res.status(401).json({ message: 'Invalid or expired token' });
+    next(httpError(401, 'Invalid or expired token'));
   }
 }
 
-// Only lets admins through. Use after authMiddleware.
-function requireAdmin(req, res, next) {
-  if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({ message: 'Admin access only' });
+// Like authMiddleware, but never blocks: attaches req.user when a valid
+// token is present, otherwise continues as an anonymous request.
+async function optionalAuth(req, res, next) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return next();
+  try {
+    const decoded = jwt.verify(header.split(' ')[1], process.env.JWT_SECRET);
+    const user = await User.findById(decoded.id).select('-password');
+    if (user) req.user = user;
+  } catch (_) {
+    // ignore bad tokens on public routes
   }
   next();
 }
 
-module.exports = { authMiddleware, requireAdmin };
+// Generic role guard: requireRole('admin'), requireRole('admin', 'user')...
+// Use after authMiddleware.
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return next(httpError(403, `Requires role: ${roles.join(' or ')}`));
+    }
+    next();
+  };
+}
+
+// Only lets admins through. Use after authMiddleware.
+const requireAdmin = requireRole('admin');
+
+module.exports = {
+  authMiddleware,
+  verifyToken: authMiddleware,
+  optionalAuth,
+  requireRole,
+  requireAdmin,
+};
