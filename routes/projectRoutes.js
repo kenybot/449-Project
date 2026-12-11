@@ -1,6 +1,7 @@
 const express = require('express');
 const Project = require('../models/Project');
 const { authMiddleware } = require('../middleware/auth');
+const { handleValidation, createProjectRules } = require('../middleware/validate');
 
 const router = express.Router();
 
@@ -41,13 +42,9 @@ router.get('/:id', async (req, res) => {
 // ---------- CREATE (protected) ----------
 
 // POST /api/projects - create a new project (must be logged in)
-router.post('/', authMiddleware, async (req, res) => {
+router.post('/', authMiddleware, createProjectRules, handleValidation, async (req, res) => {
   try {
     const { title, genre, description, nodes } = req.body;
-
-    if (!title) {
-      return res.status(400).json({ message: 'title is required' });
-    }
 
     const project = await Project.create({
       title,

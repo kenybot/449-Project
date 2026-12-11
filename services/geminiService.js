@@ -13,9 +13,10 @@ function fallbackArchitecture(description, genre) {
     genre,
     summary: `Placeholder design for: ${description}`,
     nodes: [
-      { id: 'game_manager', type: 'Class', label: 'GameManager' },
-      { id: 'player', type: 'Class', label: 'PlayerController' },
-      { id: 'inventory', type: 'Class', label: 'InventoryManager' },
+      { id: 'game_manager', type: 'Class', label: 'GameManager', connections: ['player', 'inventory'] },
+      { id: 'player', type: 'Class', label: 'PlayerController', connections: ['player_state'] },
+      { id: 'player_state', type: 'StateMachine', label: 'PlayerStateMachine', connections: [] },
+      { id: 'inventory', type: 'Component', label: 'InventoryComponent', connections: [] },
     ],
     fallback: true,
   };
@@ -41,16 +42,27 @@ async function generateArchitecture(description, genre = 'General') {
     const ai = new GoogleGenAI({ apiKey });
 
     const prompt = `You are a senior game systems architect.
-Turn the following game idea into a structured system design.
-Respond ONLY with JSON in this exact shape:
+Turn the following game idea into a structured system design that can be drawn
+as a node graph. Respond ONLY with JSON in this exact shape:
 {
   "title": string,
   "genre": string,
   "summary": string,
   "nodes": [
-    { "id": string, "type": "Class|Component|StateMachine", "label": string }
+    {
+      "id": string,                       // short unique id, e.g. "player_controller"
+      "type": "Class|Component|StateMachine",
+      "label": string,                    // PascalCase name
+      "connections": [string]             // ids of other nodes this one depends on or talks to
+    }
   ]
 }
+
+Rules:
+- Create 6-10 nodes.
+- Every id in "connections" MUST match an "id" of another node.
+- Use connections to show real relationships (a Class owns its Components,
+  a Controller drives its StateMachine, managers coordinate subsystems).
 
 Game idea: ${description}
 Genre: ${genre}`;
@@ -65,6 +77,17 @@ Genre: ${genre}`;
     const text = result.text;
     const parsed = JSON.parse(text);
     if (!parsed.genre) parsed.genre = genre;
+
+    // Clean up connections: keep only ids that point to real nodes, so the
+    // frontend graph never tries to draw an edge to a missing node.
+    if (Array.isArray(parsed.nodes)) {
+      const ids = new Set(parsed.nodes.map((n) => n.id));
+      parsed.nodes.forEach((n) => {
+        n.connections = Array.isArray(n.connections)
+          ? n.connections.filter((c) => ids.has(c) && c !== n.id)
+          : [];
+      });
+    }
     return parsed;
   } catch (err) {
     console.log('[gemini] generation failed, using fallback:', err.message);
