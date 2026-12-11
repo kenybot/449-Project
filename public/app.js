@@ -9,6 +9,8 @@ let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
 let selectedProject = null;
 let allProjects = [];   // cached for dropdowns
 let socket = null;
+let projectFilter = 'all'; // 'all' | 'mine'
+let similarFor = null;     // project id the "Similar games" panel was loaded for
 
 // Popular genres for the dropdowns; "Other" reveals a free-text box.
 const POPULAR_GENRES = [
@@ -18,6 +20,17 @@ const POPULAR_GENRES = [
 
 // ---------- tiny helpers ----------
 const $ = (id) => document.getElementById(id);
+
+// ---------- role helpers (UI only; the API enforces the same rules) ----------
+const myId = () => (currentUser ? String(currentUser.id || currentUser._id) : null);
+const isAdmin = () => !!currentUser && currentUser.role === 'admin';
+const ownerIdOf = (p) => (p.owner ? String(p.owner._id || p.owner) : null);
+
+function canModify(p) {
+  if (!currentUser) return false;
+  if (isAdmin()) return true;
+  return ownerIdOf(p) === myId();
+}
 
 function toast(message, type = 'ok') {
   const t = $('toast');
@@ -41,7 +54,12 @@ async function api(pathname, { method = 'GET', body } = {}) {
   try { data = await res.json(); } catch (_) { /* no body */ }
 
   if (!res.ok) {
-    const msg = data.message || `Request failed (${res.status})`;
+    // Show the first field-level validation message when there is one.
+    const detail = data.errors && data.errors.length ? `: ${data.errors[0].message}` : '';
+    const msg = (data.message || `Request failed (${res.status})`) + detail;
+    if (res.status === 401 && token && pathname !== '/api/auth/login') {
+      logout('Your session expired. Please log in again.');
+    }
     throw new Error(msg);
   }
   return data;
@@ -84,13 +102,19 @@ function showApp() {
   $('authView').classList.add('hidden');
   $('appView').classList.remove('hidden');
   $('userBar').classList.remove('hidden');
-  $('userLabel').textContent = currentUser
-    ? `${currentUser.name} (${currentUser.role})`
-    : '';
+  renderUserLabel();
+  $('adminCard').classList.toggle('hidden', !isAdmin());
+  if (isAdmin()) loadAdmin();
   setupGenreSelect('projGenre', 'projGenreOtherWrap');
   setupGenreSelect('genGenre', 'genGenreOtherWrap');
   connectSocket();
   loadProjects();
+}
+
+function renderUserLabel() {
+  $('userLabel').innerHTML = currentUser
+    ? `${escapeHtml(currentUser.name)} <span class="role-badge ${currentUser.role}">${currentUser.role}</span>`
+    : '';
 }
 
 function showAuth() {
@@ -145,14 +169,24 @@ $('registerForm').onsubmit = async (e) => {
   }
 };
 
-$('logoutBtn').onclick = () => {
+function logout(message) {
   token = null;
   currentUser = null;
+  selectedProject = null;
+  similarFor = null;
   localStorage.removeItem('token');
   localStorage.removeItem('user');
-  if (socket) socket.disconnect();
+  if (socket) {
+    socket.disconnect();
+    socket = null; // so the next login opens a fresh, authenticated socket
+  }
+  $('detailCard').classList.add('hidden');
+  clearGenResult();
   showAuth();
-};
+  if (message) toast(message, 'err');
+}
+
+$('logoutBtn').onclick = () => logout();
 
 function saveSession(data) {
   token = data.token;
@@ -165,7 +199,7 @@ function saveSession(data) {
 // ---------- projects CRUD ----------
 async function loadProjects() {
   try {
-    const data = await api('/api/projects');
+    const data = await api(projectFilter === 'mine' ? '/api/projects?mine=true' : '/api/projects');
     allProjects = data.projects || [];
     renderProjects(allProjects);
     refreshSaveTargets(); // keep the AI "save to project" dropdown in sync
@@ -184,7 +218,10 @@ function renderProjects(projects) {
   projects.forEach((p) => {
     const li = document.createElement('li');
     li.className = 'project-item' + (selectedProject && selectedProject._id === p._id ? ' active' : '');
-    li.innerHTML = `<div class="pt">${escapeHtml(p.title)}</div><div class="pg">${escapeHtml(p.genre || 'General')}</div>`;
+    const mine = ownerIdOf(p) === myId();
+    const by = mine ? 'you' : (p.owner && p.owner.name) || 'unassigned';
+    li.innerHTML = `<div class="pt">${escapeHtml(p.title)}${mine ? ' <span class="tag">yours</span>' : ''}</div>
+      <div class="pg">${escapeHtml(p.genre || 'General')} · by ${escapeHtml(by)}</div>`;
     li.onclick = () => selectProject(p);
     list.appendChild(li);
   });
@@ -213,15 +250,50 @@ $('createForm').onsubmit = async (e) => {
 
 $('refreshBtn').onclick = loadProjects;
 
-function selectProject(p) {
+function setFilter(f) {
+  projectFilter = f;
+  $('filterAll').classList.toggle('active', f === 'all');
+  $('filterMine').classList.toggle('active', f === 'mine');
+  loadProjects();
+}
+$('filterAll').onclick = () => setFilter('all');
+$('filterMine').onclick = () => setFilter('mine');
+
+function selectProject(p, { refreshList = true } = {}) {
   selectedProject = p;
   if (socket) socket.emit('join_project', p._id);
   $('detailCard').classList.remove('hidden');
   $('detailTitle').textContent = p.title;
-  $('detailMeta').textContent = `${p.genre || 'General'} · ${p.description || 'No description'}`;
+  const owner = ownerIdOf(p) === myId() ? 'you' : (p.owner && p.owner.name) || 'unassigned';
+  $('detailMeta').textContent =
+    `${p.genre || 'General'} · owned by ${owner} · ${p.description || 'No description'}`;
   $('editDesc').value = p.description || '';
+
+  // Role-aware controls (the server enforces these too).
+  const editable = canModify(p);
+  $('editForm').classList.toggle('hidden', !editable);
+  $('deleteBtn').classList.toggle('hidden', !editable);
+  $('readOnlyNote').classList.toggle('hidden', editable);
+  $('exportBtn').classList.toggle('hidden', !isAdmin());
+
   renderNodes(p.nodes || []);
-  loadProjects(); // refresh highlight
+
+  // Load RAWG suggestions once per project (not on every live update).
+  if (similarFor !== p._id) {
+    similarFor = p._id;
+    $('similarSearch').value = p.genre && p.genre !== 'General' ? p.genre : p.title;
+    loadSimilarGames($('similarSearch').value);
+  }
+
+  if (refreshList) loadProjects(); // refresh highlight
+}
+
+function closeDetail() {
+  selectedProject = null;
+  similarFor = null;
+  $('detailCard').classList.add('hidden');
+  $('viewers').classList.add('hidden');
+  if (socket) socket.emit('leave_project');
 }
 
 function renderNodes(nodes) {
@@ -445,8 +517,7 @@ $('deleteBtn').onclick = async () => {
   try {
     await api(`/api/projects/${selectedProject._id}`, { method: 'DELETE' });
     toast('Project deleted');
-    selectedProject = null;
-    $('detailCard').classList.add('hidden');
+    closeDetail();
     loadProjects();
   } catch (err) {
     toast(err.message, 'err');
@@ -483,9 +554,16 @@ function renderGenResult(arch) {
     ? '<span class="badge warn">offline fallback</span>'
     : '<span class="badge">live AI</span>';
 
+  const refs = (arch.referenceGames || []).length
+    ? `<p class="refs"><span class="muted">Inspired by (RAWG):</span> ${arch.referenceGames
+        .map((g) => `<span class="chip">${escapeHtml(g.name)}</span>`)
+        .join(' ')}</p>`
+    : '';
+
   box.innerHTML = `
     <h4>${escapeHtml(arch.title || 'Architecture')} ${badge}</h4>
     <p class="muted">${escapeHtml(arch.summary || '')}</p>
+    ${refs}
     <div class="stats-row" id="genStats"></div>
     <div id="genGraph"></div>
     <div class="save-bar">
@@ -522,7 +600,7 @@ function refreshSaveTargets() {
   const opts = [
     '<option value="">— Choose project —</option>',
     '<option value="__new__">➕ Create new project…</option>',
-    ...allProjects.map(
+    ...allProjects.filter(canModify).map(
       (p) => `<option value="${p._id}">${escapeHtml(p.title)}${p.nodes && p.nodes.length ? ' (has ' + p.nodes.length + ' nodes)' : ''}</option>`
     ),
   ];
@@ -653,7 +731,7 @@ $('exportBtn').onclick = async () => {
   try {
     const data = await api('/api/export/github', {
       method: 'POST',
-      body: { repo, nodes: selectedProject.nodes },
+      body: { repo, projectId: selectedProject._id },
     });
     toast(`Exported ${data.files.length} files`);
     window.open(data.repoUrl, '_blank');
@@ -665,20 +743,160 @@ $('exportBtn').onclick = async () => {
 // ---------- Socket.IO live updates ----------
 function connectSocket() {
   if (socket) return;
-  socket = io();
-  socket.on('connect', () => console.log('[socket] connected'));
-  // Another client (or this one) updated a project we're viewing.
+  socket = io({ auth: { token } }); // the server rejects sockets without a valid JWT
+
+  socket.on('connect', () => {
+    console.log('[socket] connected');
+    if (selectedProject) socket.emit('join_project', selectedProject._id); // re-join after reconnect
+  });
+  socket.on('connect_error', (err) => console.warn('[socket] connection refused:', err.message));
+
+  // Another client (or this one) updated a project.
   socket.on('project_updated', (project) => {
     if (selectedProject && project._id === selectedProject._id) {
-      selectedProject = project;
-      selectProject(project);
+      selectProject(project, { refreshList: false });
       toast('Project updated in real time');
     }
     loadProjects();
+    if (isAdmin()) loadAdmin();
   });
-  socket.on('project_created', loadProjects);
-  socket.on('project_deleted', loadProjects);
+  socket.on('project_created', () => {
+    loadProjects();
+    if (isAdmin()) loadAdmin();
+  });
+  socket.on('project_deleted', async ({ id }) => {
+    await loadProjects();
+    // Close the detail view if the project we're looking at is gone.
+    if (selectedProject && (id === selectedProject._id || !allProjects.some((p) => p._id === selectedProject._id))) {
+      closeDetail();
+      toast('This project was deleted', 'err');
+    }
+    if (isAdmin()) loadAdmin();
+  });
+
+  // Live presence: who else is viewing this project right now.
+  socket.on('project_viewers', ({ projectId, viewers }) => {
+    if (!selectedProject || projectId !== selectedProject._id) return;
+    const others = viewers.filter((v) => v.id !== myId());
+    const el = $('viewers');
+    el.classList.toggle('hidden', others.length === 0);
+    el.innerHTML = others.length
+      ? `<span class="live-dot"></span> Also viewing: ${others.map((v) => escapeHtml(v.name)).join(', ')}`
+      : '';
+  });
+
+  // An admin changed this user's role: update the UI immediately.
+  socket.on('role_changed', ({ role }) => {
+    currentUser.role = role;
+    localStorage.setItem('user', JSON.stringify(currentUser));
+    renderUserLabel();
+    $('adminCard').classList.toggle('hidden', !isAdmin());
+    if (isAdmin()) loadAdmin();
+    if (selectedProject) selectProject(selectedProject, { refreshList: false });
+    loadProjects();
+    toast(`An admin changed your role to "${role}"`);
+  });
+
+  socket.on('account_deleted', () => logout('Your account was removed by an admin.'));
 }
+
+// ---------- RAWG: similar games ----------
+async function loadSimilarGames(search) {
+  const box = $('similarGames');
+  box.innerHTML = '<span class="muted">Loading…</span>';
+  try {
+    const q = encodeURIComponent(search || 'indie');
+    const data = await api(`/api/games/reference?search=${q}&limit=4`);
+    if (!data.games.length) {
+      box.innerHTML = '<span class="muted">No matching games found.</span>';
+      return;
+    }
+    box.innerHTML = data.games
+      .map((g) => `
+        <a class="game-card" href="https://rawg.io/games/${encodeURIComponent(g.slug || g.id)}" target="_blank" rel="noopener">
+          ${g.image ? `<img src="${escapeHtml(g.image)}" alt="" loading="lazy" />` : '<div class="img-ph">🎮</div>'}
+          <div class="gc-body">
+            <div class="gc-name">${escapeHtml(g.name)}</div>
+            <div class="gc-meta">${escapeHtml((g.genres || []).slice(0, 2).join(', ') || '—')}</div>
+            <div class="gc-meta">★ ${g.rating ?? '—'} · ${escapeHtml((g.released || '').slice(0, 4) || 'TBA')}</div>
+          </div>
+        </a>`)
+      .join('') + (data.fallback ? '<p class="muted note">Showing sample data (RAWG key not configured).</p>' : '');
+  } catch (err) {
+    box.innerHTML = `<span class="muted">${escapeHtml(err.message)}</span>`;
+  }
+}
+
+$('similarForm').onsubmit = (e) => {
+  e.preventDefault();
+  loadSimilarGames($('similarSearch').value.trim());
+};
+
+// ---------- Admin panel (admin role only) ----------
+async function loadAdmin() {
+  if (!isAdmin()) return;
+  try {
+    const [{ stats }, { users }] = await Promise.all([api('/api/admin/stats'), api('/api/admin/users')]);
+
+    $('adminStats').innerHTML = `
+      <span class="stat-pill"><b>${stats.users}</b> users</span>
+      <span class="stat-pill"><b>${stats.admins}</b> admins</span>
+      <span class="stat-pill"><b>${stats.projects}</b> projects</span>
+      <span class="stat-pill"><b>${stats.onlineSockets}</b> online</span>`;
+
+    const list = $('userList');
+    list.innerHTML = '';
+    users.forEach((u) => {
+      const self = u.id === myId();
+      const li = document.createElement('li');
+      li.className = 'user-item';
+      li.innerHTML = `
+        <div class="ui-main">
+          <div class="pt">${escapeHtml(u.name)}${self ? ' <span class="tag">you</span>' : ''}</div>
+          <div class="pg">${escapeHtml(u.email)} · ${u.projectCount} project(s)</div>
+        </div>
+        <div class="ui-actions">
+          <select aria-label="Role for ${escapeHtml(u.name)}" ${self ? 'disabled' : ''}>
+            <option value="user" ${u.role === 'user' ? 'selected' : ''}>user</option>
+            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>admin</option>
+          </select>
+          ${self ? '' : '<button class="btn btn-danger small" type="button">Remove</button>'}
+        </div>`;
+
+      const select = li.querySelector('select');
+      select.onchange = async () => {
+        try {
+          const res = await api(`/api/admin/users/${u.id}/role`, { method: 'PATCH', body: { role: select.value } });
+          toast(res.message);
+          loadAdmin();
+        } catch (err) {
+          toast(err.message, 'err');
+          select.value = u.role;
+        }
+      };
+
+      const removeBtn = li.querySelector('button');
+      if (removeBtn) {
+        removeBtn.onclick = async () => {
+          if (!confirm(`Remove ${u.name} and their ${u.projectCount} project(s)? This cannot be undone.`)) return;
+          try {
+            const res = await api(`/api/admin/users/${u.id}`, { method: 'DELETE' });
+            toast(res.message);
+            loadAdmin();
+            loadProjects();
+          } catch (err) {
+            toast(err.message, 'err');
+          }
+        };
+      }
+      list.appendChild(li);
+    });
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+}
+
+$('adminRefreshBtn').onclick = loadAdmin;
 
 // ---------- utils ----------
 function escapeHtml(str) {
@@ -693,7 +911,12 @@ function escapeHtml(str) {
 if (token && currentUser) {
   // Verify the stored token is still valid, else show auth.
   api('/api/auth/me')
-    .then(() => showApp())
+    .then((data) => {
+      // Pick up role changes made while we were away.
+      currentUser = data.user;
+      localStorage.setItem('user', JSON.stringify(currentUser));
+      showApp();
+    })
     .catch(() => { showAuth(); });
 } else {
   showAuth();

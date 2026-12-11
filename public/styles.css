@@ -194,3 +194,81 @@ body {
   border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: 14px;
 }
 .new-proj-input:focus { outline: none; border-color: var(--primary); }
+
+/* ===================== Roles / ownership ===================== */
+.role-badge {
+  display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  margin-left: 6px; text-transform: uppercase; letter-spacing: 0.4px;
+  background: rgba(108, 123, 255, 0.15); color: var(--primary);
+}
+.role-badge.admin { background: rgba(255, 184, 108, 0.15); color: #ffb86c; }
+.tag {
+  font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 8px;
+  background: rgba(58, 210, 159, 0.15); color: var(--ok); vertical-align: middle;
+}
+.note { font-size: 12px; font-style: italic; }
+
+/* Segmented filter (All / Mine) */
+.seg { display: flex; gap: 4px; margin: 4px 0 12px; background: var(--panel-2); border-radius: 8px; padding: 3px; }
+.seg-btn {
+  flex: 1; border: none; background: transparent; color: var(--muted);
+  padding: 6px; border-radius: 6px; cursor: pointer; font-size: 13px;
+}
+.seg-btn.active { background: var(--primary); color: white; }
+
+/* Live presence */
+.viewers { font-size: 13px; color: var(--ok); margin: -6px 0 12px; display: flex; align-items: center; gap: 8px; }
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block;
+  box-shadow: 0 0 0 0 rgba(58, 210, 159, 0.6); animation: pulse 1.6s infinite;
+}
+@keyframes pulse {
+  70% { box-shadow: 0 0 0 8px rgba(58, 210, 159, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(58, 210, 159, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+
+/* ===================== Admin panel ===================== */
+.user-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.user-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2);
+}
+.user-item .pt { font-weight: 600; font-size: 13px; }
+.user-item .pg { font-size: 11px; color: var(--muted); word-break: break-all; }
+.ui-main { min-width: 0; }
+.ui-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.ui-actions select {
+  background: var(--panel); color: var(--text); border: 1px solid var(--border);
+  border-radius: 6px; padding: 5px 6px; font-size: 12px;
+}
+
+/* ===================== RAWG similar games ===================== */
+.src { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+#similarForm { margin-bottom: 12px; align-items: center; }
+#similarForm input {
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 12px; color: var(--text); font-size: 14px; font-family: inherit;
+}
+#similarForm input:focus { outline: none; border-color: var(--primary); }
+.game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.game-card {
+  display: flex; flex-direction: column; text-decoration: none; color: var(--text);
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  transition: border-color 0.15s;
+}
+.game-card:hover, .game-card:focus-visible { border-color: var(--primary); outline: none; }
+.game-card img, .img-ph { width: 100%; height: 84px; object-fit: cover; display: block; }
+.img-ph { display: flex; align-items: center; justify-content: center; font-size: 28px; background: #2a2f52; }
+.gc-body { padding: 8px 10px; }
+.gc-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.gc-meta { font-size: 11px; color: var(--muted); }
+.game-grid .note { grid-column: 1 / -1; margin: 0; }
+
+/* AI result: reference games */
+.refs { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.refs .muted { margin: 0; }
+.chip {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
+  padding: 3px 10px; font-size: 12px;
+}

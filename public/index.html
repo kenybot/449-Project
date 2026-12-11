@@ -85,7 +85,22 @@
             <h2>Projects</h2>
             <button id="refreshBtn" class="btn btn-ghost small">Refresh</button>
           </div>
+          <div class="seg" role="group" aria-label="Filter projects">
+            <button id="filterAll" class="seg-btn active" type="button">All</button>
+            <button id="filterMine" class="seg-btn" type="button">Mine</button>
+          </div>
           <ul id="projectList" class="project-list"></ul>
+        </div>
+
+        <!-- Admin-only panel (hidden for regular users) -->
+        <div id="adminCard" class="card hidden">
+          <div class="card-head">
+            <h2>Admin</h2>
+            <button id="adminRefreshBtn" class="btn btn-ghost small">Refresh</button>
+          </div>
+          <div id="adminStats" class="stats-summary"></div>
+          <h3>Users</h3>
+          <ul id="userList" class="user-list"></ul>
         </div>
       </aside>
 
@@ -122,6 +137,10 @@
             </div>
           </div>
           <p id="detailMeta" class="muted"></p>
+          <p id="viewers" class="viewers hidden" aria-live="polite"></p>
+          <p id="readOnlyNote" class="muted note hidden">
+            Read-only: only the owner or an admin can edit this project.
+          </p>
           <form id="editForm" class="form">
             <label>Description
               <textarea id="editDesc" rows="2"></textarea>
@@ -130,6 +149,14 @@
           </form>
           <h3>Architecture Nodes</h3>
           <div id="nodeList" class="node-list"></div>
+
+          <h3>Similar Games <span class="src">via RAWG</span></h3>
+          <form id="similarForm" class="row">
+            <input type="text" id="similarSearch" class="grow" aria-label="Search similar games"
+              placeholder="Search games for inspiration" />
+            <button type="submit" class="btn btn-ghost small">Search</button>
+          </form>
+          <div id="similarGames" class="game-grid"></div>
         </div>
       </div>
     </section>
