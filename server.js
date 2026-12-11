@@ -1,8 +1,10 @@
 require('dotenv').config();
 
+const path = require('path');
 const http = require('http');
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const mongoose = require('mongoose');
 const { Server } = require('socket.io');
 
@@ -12,15 +14,26 @@ const gameRoutes = require('./routes/gameRoutes');
 const authRoutes = require('./routes/authRoutes');
 const architectRoutes = require('./routes/architectRoutes');
 const exportRoutes = require('./routes/exportRoutes');
+const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 const MONGODB_URI =
   process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/game_architect';
 
-// Middleware
+// Security + parsing middleware.
+// helmet sets safe HTTP headers; we relax its CSP so the simple inline
+// frontend we serve from /public can load its own scripts/styles.
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+  })
+);
 app.use(cors());
 app.use(express.json());
+
+// Serve the static frontend from /public.
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Wrap Express in an HTTP server so Socket.IO can share the same port.
 const server = http.createServer(app);
@@ -48,19 +61,24 @@ io.on('connection', (socket) => {
   });
 });
 
-// Routes
-app.get('/', (req, res) => {
-  res.json({ message: 'Game Architect API is running' });
+// Health/info route (JSON).
+app.get('/api', (req, res) => {
+  res.json({ success: true, message: 'Game Architect API is running' });
 });
 
+// API routes
 app.use('/api/projects', projectRoutes);
 app.use('/api/games', gameRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/architect', architectRoutes);
 app.use('/api/export', exportRoutes);
 
+// 404 + centralized error handler (must be last).
+app.use('/api', notFound);
+app.use(errorHandler);
+
 // Insert a sample project if the collection is empty, so there's data to
-// show in Postman right away.
+// show right away.
 async function seedProjects() {
   const count = await Project.countDocuments();
   if (count === 0) {
