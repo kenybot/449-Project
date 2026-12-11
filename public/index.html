@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Architect Planner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🎮</span>
+      <h1>Game Architect Planner</h1>
+    </div>
+    <div id="userBar" class="user-bar hidden">
+      <span id="userLabel"></span>
+      <button id="logoutBtn" class="btn btn-ghost">Log out</button>
+    </div>
+  </header>
+
+  <!-- status / toast messages -->
+  <div id="toast" class="toast hidden"></div>
+
+  <main class="layout">
+    <!-- ===================== AUTH VIEW ===================== -->
+    <section id="authView" class="auth-view">
+      <div class="card auth-card">
+        <div class="tabs">
+          <button id="tabLogin" class="tab active">Log in</button>
+          <button id="tabRegister" class="tab">Register</button>
+        </div>
+
+        <!-- Login form -->
+        <form id="loginForm" class="form">
+          <label>Email
+            <input type="email" id="loginEmail" required placeholder="you@example.com" />
+          </label>
+          <label>Password
+            <input type="password" id="loginPassword" required placeholder="••••••••" />
+          </label>
+          <button type="submit" class="btn btn-primary">Log in</button>
+        </form>
+
+        <!-- Register form -->
+        <form id="registerForm" class="form hidden">
+          <label>Name
+            <input type="text" id="regName" required placeholder="Your name" />
+          </label>
+          <label>Email
+            <input type="email" id="regEmail" required placeholder="you@example.com" />
+          </label>
+          <label>Password
+            <input type="password" id="regPassword" required placeholder="min 8 characters" />
+          </label>
+          <button type="submit" class="btn btn-primary">Create account</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===================== APP VIEW ===================== -->
+    <section id="appView" class="app-view hidden">
+      <!-- LEFT: projects + create -->
+      <aside class="sidebar">
+        <div class="card">
+          <h2>New Project</h2>
+          <form id="createForm" class="form">
+            <label>Title
+              <input type="text" id="projTitle" required placeholder="e.g. Dungeon Crawler" />
+            </label>
+            <label>Genre
+              <select id="projGenre" class="genre-select"></select>
+            </label>
+            <label class="genre-other hidden" id="projGenreOtherWrap">Custom genre
+              <input type="text" id="projGenreOther" placeholder="e.g. Metroidvania" />
+            </label>
+            <label>Description
+              <textarea id="projDesc" rows="2" placeholder="Short summary"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Create</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Projects</h2>
+            <button id="refreshBtn" class="btn btn-ghost small">Refresh</button>
+          </div>
+          <ul id="projectList" class="project-list"></ul>
+        </div>
+      </aside>
+
+      <!-- RIGHT: AI generator + detail -->
+      <div class="workspace">
+        <div class="card">
+          <h2>AI Architect</h2>
+          <p class="muted">Describe a game idea and let Gemini design its system architecture.</p>
+          <form id="generateForm" class="form">
+            <label>Game idea
+              <textarea id="genDesc" rows="3" required
+                placeholder="A survival game where you build shelter and hunt for food"></textarea>
+            </label>
+            <div class="row">
+              <label class="grow">Genre
+                <select id="genGenre" class="genre-select"></select>
+              </label>
+              <button type="submit" class="btn btn-primary" id="genBtn">Generate</button>
+            </div>
+            <label class="genre-other hidden" id="genGenreOtherWrap">Custom genre
+              <input type="text" id="genGenreOther" placeholder="e.g. Deckbuilder" />
+            </label>
+          </form>
+          <div id="genResult" class="gen-result hidden"></div>
+        </div>
+
+        <div id="detailCard" class="card hidden">
+          <div class="card-head">
+            <h2 id="detailTitle"></h2>
+            <div>
+              <button id="docBtn" class="btn btn-ghost small">Download as Doc</button>
+              <button id="exportBtn" class="btn btn-ghost small">Export to GitHub</button>
+              <button id="deleteBtn" class="btn btn-danger small">Delete</button>
+            </div>
+          </div>
+          <p id="detailMeta" class="muted"></p>
+          <form id="editForm" class="form">
+            <label>Description
+              <textarea id="editDesc" rows="2"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary small">Save changes</button>
+          </form>
+          <h3>Architecture Nodes</h3>
+          <div id="nodeList" class="node-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
