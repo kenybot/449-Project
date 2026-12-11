@@ -272,3 +272,30 @@ body {
   background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
   padding: 3px 10px; font-size: 12px;
 }
+
+/* ===================== Graph viewer (click a graph to enlarge) ===================== */
+.graph-scroll { cursor: zoom-in; transition: border-color 0.15s; }
+.graph-scroll:hover, .graph-scroll:focus-visible { border-color: var(--primary); outline: none; }
+.graph-legend { flex-wrap: wrap; }
+.graph-hint { margin-left: auto; font-style: italic; white-space: nowrap; }
+body.no-scroll { overflow: hidden; }
+
+.graph-viewer {
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+  background: #0b0e1c; /* solid, so the page behind never shows through */
+}
+.gv-toolbar {
+  display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+  border-bottom: 1px solid var(--border); background: var(--panel);
+}
+.gv-hint { margin-right: auto; font-size: 13px; color: var(--muted); }
+.gv-zoom { min-width: 48px; text-align: center; font-size: 13px; color: var(--text); }
+.gv-toolbar .btn { min-width: 36px; }
+.gv-stage {
+  position: relative; flex: 1; overflow: hidden; cursor: grab;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.gv-stage.grabbing { cursor: grabbing; }
+.gv-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+.gv-canvas .graph-svg { min-width: 0; display: block; }
+@media (max-width: 560px) { .gv-hint { display: none; } }
