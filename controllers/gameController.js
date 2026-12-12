@@ -1,7 +1,5 @@
 const { searchGames } = require('../services/rawgService');
 
-// GET /api/games/reference?search=survival&limit=3
-// Public RAWG lookup used by the "Similar games" panel.
 async function getReferenceGames(req, res, next) {
   try {
     const search = req.query.search || 'survival';

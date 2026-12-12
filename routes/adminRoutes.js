@@ -5,7 +5,6 @@ const c = require('../controllers/adminController');
 
 const router = express.Router();
 
-// Every admin route requires a valid token AND the admin role.
 router.use(authMiddleware, requireAdmin);
 
 router.get('/stats', c.getStats);

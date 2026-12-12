@@ -1,8 +1,3 @@
-// Startup seeding:
-//  1. An admin account from ADMIN_EMAIL / ADMIN_PASSWORD (if set), so the
-//     admin role can actually be used. New registrations are always "user".
-//  2. One sample project, owned by that admin, if there are no projects.
-
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Project = require('../models/Project');
@@ -36,7 +31,6 @@ async function seedProjects(admin) {
   const count = await Project.countDocuments();
   if (count > 0) {
     console.log(`Found ${count} existing project(s), skipping seed.`);
-    // Give any legacy unowned projects (e.g. an old seed) to the admin.
     if (admin) {
       const { modifiedCount } = await Project.updateMany({ owner: null }, { owner: admin._id });
       if (modifiedCount) console.log(`Assigned ${modifiedCount} unowned project(s) to admin.`);

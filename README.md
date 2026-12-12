@@ -8,7 +8,7 @@ live for everyone viewing them, and admins can export starter code to GitHub.
 
 Built for CPSC 449 (Web Back-End Engineering), Fall 2026.
 
-**Live deployment:** [https://YOUR-SERVICE.onrender.com ](https://four49-project.onrender.com/) ← _replace after deploying (see [Deployment](#deployment))_
+**Live deployment:** https://four49-project.onrender.com
 
 ## Features
 
@@ -185,3 +185,7 @@ All responses are JSON. Errors always look like `{ "success": false, "message": 
 - Rate limits and socket presence are kept in memory, so they're per instance. Scaling to several instances would need a shared store (e.g. Redis) and the Socket.IO Redis adapter.
 - Editing is last-write-wins: two people saving the same project at the same moment don't merge changes. The live presence indicator shows who else is viewing.
 - The Render free plan sleeps when idle, so the first request after a while can take about 30 seconds.
+
+## AI assistance
+
+Claude (Anthropic) assisted with code generation, refactoring and review on this project, and I deployed it myself. Gemini is also part of the app itself, as the AI Architect feature.

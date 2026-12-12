@@ -4,7 +4,7 @@
   --panel-2: #232845;
   --border: #2f355c;
   --text: #e6e8f2;
-  --muted: #9aa0c3;
+  --muted: #b4bade;
   --primary: #6c7bff;
   --primary-hover: #8290ff;
   --danger: #ff5c7a;
@@ -37,13 +37,15 @@ body {
   top: 0;
   z-index: 10;
 }
-.brand { display: flex; align-items: center; gap: 10px; }
-.brand h1 { font-size: 18px; margin: 0; letter-spacing: 0.2px; }
+.topbar { gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand h1 { font-size: 18px; margin: 0; letter-spacing: 0.2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .logo { font-size: 22px; }
-.user-bar { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--muted); }
+.user-bar { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--muted); flex-shrink: 0; white-space: nowrap; }
+.user-bar .btn { flex-shrink: 0; white-space: nowrap; }
 
 /* Layout */
-.layout { padding: 24px; max-width: 1200px; margin: 0 auto; }
+.layout { padding: 24px; max-width: 1360px; margin: 0 auto; }
 .app-view {
   display: grid;
   grid-template-columns: 340px 1fr;
@@ -112,7 +114,7 @@ body {
 .project-item:hover { border-color: var(--primary); }
 .project-item.active { border-color: var(--primary); background: #2a2f52; }
 .project-item .pt { font-weight: 600; font-size: 14px; }
-.project-item .pg { font-size: 12px; color: var(--muted); }
+.project-item .pg { font-size: 13px; color: var(--muted); }
 
 /* Nodes */
 .node-list { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -147,35 +149,36 @@ body {
   .app-view { grid-template-columns: 1fr; }
 }
 
-/* ===================== Node graph ===================== */
+/* Node graph */
 .graph-wrap { margin-top: 8px; }
 .graph-legend {
-  display: flex; gap: 16px; margin-bottom: 10px; font-size: 12px; color: var(--muted);
+  display: flex; gap: 16px; margin-bottom: 10px; font-size: 14px; color: var(--muted);
 }
 .legend-item { display: flex; align-items: center; gap: 6px; }
 .legend-item .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .graph-scroll {
+  display: block; width: 100%; box-sizing: border-box;
   overflow-x: auto; border: 1px solid var(--border); border-radius: 10px;
   background: #15193250; padding: 6px;
 }
 .graph-svg { min-width: 100%; display: block; }
 .graph-svg text { font-family: system-ui, sans-serif; }
 
-/* ===================== Stats / chart ===================== */
+/* Stats / chart */
 .stats { margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
 .stats-summary { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
 .stat-pill {
   background: var(--panel-2); border: 1px solid var(--border);
-  border-radius: 20px; padding: 4px 12px; font-size: 12px; color: var(--muted);
+  border-radius: 20px; padding: 4px 12px; font-size: 13px; color: var(--muted);
 }
 .stat-pill b { color: var(--text); font-size: 13px; }
 .bar-row { display: grid; grid-template-columns: 110px 1fr 28px; align-items: center; gap: 10px; }
-.bar-label { font-size: 12px; color: var(--muted); }
+.bar-label { font-size: 13px; color: var(--muted); }
 .bar-track { background: var(--panel-2); border-radius: 6px; height: 10px; overflow: hidden; }
 .bar-fill { display: block; height: 100%; border-radius: 6px; transition: width 0.4s ease; }
 .bar-count { font-size: 12px; color: var(--text); text-align: right; }
 
-/* ===================== Dropdowns / save bar ===================== */
+/* Dropdowns / save bar */
 .genre-select {
   background: var(--panel-2); border: 1px solid var(--border);
   border-radius: 8px; padding: 10px 12px; color: var(--text);
@@ -195,7 +198,7 @@ body {
 }
 .new-proj-input:focus { outline: none; border-color: var(--primary); }
 
-/* ===================== Roles / ownership ===================== */
+/* Roles / ownership */
 .role-badge {
   display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px;
   margin-left: 6px; text-transform: uppercase; letter-spacing: 0.4px;
@@ -228,14 +231,14 @@ body {
 }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 
-/* ===================== Admin panel ===================== */
+/* Admin panel */
 .user-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .user-item {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
   padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2);
 }
 .user-item .pt { font-weight: 600; font-size: 13px; }
-.user-item .pg { font-size: 11px; color: var(--muted); word-break: break-all; }
+.user-item .pg { font-size: 13px; color: var(--muted); word-break: break-all; }
 .ui-main { min-width: 0; }
 .ui-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 .ui-actions select {
@@ -243,8 +246,8 @@ body {
   border-radius: 6px; padding: 5px 6px; font-size: 12px;
 }
 
-/* ===================== RAWG similar games ===================== */
-.src { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+/* RAWG similar games */
+.src { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
 #similarForm { margin-bottom: 12px; align-items: center; }
 #similarForm input {
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
@@ -262,7 +265,7 @@ body {
 .img-ph { display: flex; align-items: center; justify-content: center; font-size: 28px; background: #2a2f52; }
 .gc-body { padding: 8px 10px; }
 .gc-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
-.gc-meta { font-size: 11px; color: var(--muted); }
+.gc-meta { font-size: 13px; color: var(--muted); }
 .game-grid .note { grid-column: 1 / -1; margin: 0; }
 
 /* AI result: reference games */
@@ -273,11 +276,15 @@ body {
   padding: 3px 10px; font-size: 12px;
 }
 
-/* ===================== Graph viewer (click a graph to enlarge) ===================== */
+/* Graph viewer (click a graph to enlarge) */
 .graph-scroll { cursor: zoom-in; transition: border-color 0.15s; }
 .graph-scroll:hover, .graph-scroll:focus-visible { border-color: var(--primary); outline: none; }
 .graph-legend { flex-wrap: wrap; }
-.graph-hint { margin-left: auto; font-style: italic; white-space: nowrap; }
+.graph-hint {
+  margin-left: auto; white-space: nowrap; font-size: 13px; font-weight: 600;
+  color: var(--primary-hover); background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 999px; padding: 3px 12px;
+}
 body.no-scroll { overflow: hidden; }
 
 .graph-viewer {

@@ -1,8 +1,3 @@
-// ============================================================
-// Game Architect Planner - frontend logic
-// Talks to the Express API and shows live updates via Socket.IO.
-// ============================================================
-
 const API = ''; // same origin, so relative paths work
 let token = localStorage.getItem('token') || null;
 let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
@@ -12,16 +7,13 @@ let socket = null;
 let projectFilter = 'all'; // 'all' | 'mine'
 let similarFor = null;     // project id the "Similar games" panel was loaded for
 
-// Popular genres for the dropdowns; "Other" reveals a free-text box.
 const POPULAR_GENRES = [
   'RPG', 'Survival', 'Platformer', 'Roguelike', 'Shooter',
   'Simulation', 'Strategy', 'Puzzle', 'Adventure', 'Action',
 ];
 
-// ---------- tiny helpers ----------
 const $ = (id) => document.getElementById(id);
 
-// ---------- role helpers (UI only; the API enforces the same rules) ----------
 const myId = () => (currentUser ? String(currentUser.id || currentUser._id) : null);
 const isAdmin = () => !!currentUser && currentUser.role === 'admin';
 const ownerIdOf = (p) => (p.owner ? String(p.owner._id || p.owner) : null);
@@ -39,7 +31,6 @@ function toast(message, type = 'ok') {
   setTimeout(() => t.classList.add('hidden'), 3000);
 }
 
-// Wrapper around fetch that adds the auth header and parses JSON.
 async function api(pathname, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -54,7 +45,6 @@ async function api(pathname, { method = 'GET', body } = {}) {
   try { data = await res.json(); } catch (_) { /* no body */ }
 
   if (!res.ok) {
-    // Show the first field-level validation message when there is one.
     const detail = data.errors && data.errors.length ? `: ${data.errors[0].message}` : '';
     const msg = (data.message || `Request failed (${res.status})`) + detail;
     if (res.status === 401 && token && pathname !== '/api/auth/login') {
@@ -65,9 +55,6 @@ async function api(pathname, { method = 'GET', body } = {}) {
   return data;
 }
 
-// ---------- genre dropdowns ----------
-// Fills a <select> with popular genres + an "Other…" option, and wires the
-// matching custom-text box to show only when "Other" is picked.
 function setupGenreSelect(selectId, otherWrapId) {
   const select = $(selectId);
   const otherWrap = $(otherWrapId);
@@ -88,7 +75,6 @@ function setupGenreSelect(selectId, otherWrapId) {
   select.dataset.ready = '1';
 }
 
-// Reads the effective genre value from a select + its "other" text box.
 function readGenre(selectId, otherInputId) {
   const select = $(selectId);
   if (select.value === 'Other…') {
@@ -97,7 +83,6 @@ function readGenre(selectId, otherInputId) {
   return select.value;
 }
 
-// ---------- view switching ----------
 function showApp() {
   $('authView').classList.add('hidden');
   $('appView').classList.remove('hidden');
@@ -123,7 +108,6 @@ function showAuth() {
   $('userBar').classList.add('hidden');
 }
 
-// ---------- auth ----------
 $('tabLogin').onclick = () => {
   $('tabLogin').classList.add('active');
   $('tabRegister').classList.remove('active');
@@ -196,7 +180,6 @@ function saveSession(data) {
   showApp();
 }
 
-// ---------- projects CRUD ----------
 async function loadProjects() {
   try {
     const data = await api(projectFilter === 'mine' ? '/api/projects?mine=true' : '/api/projects');
@@ -269,7 +252,6 @@ function selectProject(p, { refreshList = true } = {}) {
     `${p.genre || 'General'} · owned by ${owner} · ${p.description || 'No description'}`;
   $('editDesc').value = p.description || '';
 
-  // Role-aware controls (the server enforces these too).
   const editable = canModify(p);
   $('editForm').classList.toggle('hidden', !editable);
   $('deleteBtn').classList.toggle('hidden', !editable);
@@ -278,7 +260,6 @@ function selectProject(p, { refreshList = true } = {}) {
 
   renderNodes(p.nodes || []);
 
-  // Load RAWG suggestions once per project (not on every live update).
   if (similarFor !== p._id) {
     similarFor = p._id;
     $('similarSearch').value = p.genre && p.genre !== 'General' ? p.genre : p.title;
@@ -306,9 +287,6 @@ function renderNodes(nodes) {
   box.appendChild(renderGraph(nodes));
 }
 
-// ---------- node graph renderer ----------
-// Draws an SVG diagram: nodes laid out in columns by type, with lines
-// connecting related nodes based on each node's `connections` array.
 const TYPE_COLUMNS = ['Class', 'Component', 'StateMachine'];
 const TYPE_COLORS = {
   Class: '#6c7bff',
@@ -321,7 +299,6 @@ function renderGraph(nodes) {
   const wrap = document.createElement('div');
   wrap.className = 'graph-wrap';
 
-  // --- legend ---
   const legend = document.createElement('div');
   legend.className = 'graph-legend';
   TYPE_COLUMNS.forEach((t) => {
@@ -332,11 +309,10 @@ function renderGraph(nodes) {
   });
   const hint = document.createElement('span');
   hint.className = 'graph-hint';
-  hint.textContent = 'Click the graph to enlarge';
+  hint.textContent = '🔍 Click the graph to enlarge';
   legend.appendChild(hint);
   wrap.appendChild(legend);
 
-  // --- layout: group nodes into columns by type ---
   const columns = { Class: [], Component: [], StateMachine: [], Other: [] };
   nodes.forEach((n) => {
     const key = TYPE_COLUMNS.includes(n.type) ? n.type : 'Other';
@@ -355,7 +331,6 @@ function renderGraph(nodes) {
   const width = colOrder.length * colW + padX;
   const height = maxRows * rowH + padY;
 
-  // compute each node's position
   const pos = {};
   colOrder.forEach((col, ci) => {
     columns[col].forEach((n, ri) => {
@@ -373,14 +348,12 @@ function renderGraph(nodes) {
   svg.setAttribute('class', 'graph-svg');
   svg.setAttribute('width', '100%');
 
-  // arrowhead marker
   const defs = document.createElementNS(svgNS, 'defs');
   defs.innerHTML = `<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
     markerWidth="6" markerHeight="6" orient="auto-start-reverse">
     <path d="M 0 0 L 10 5 L 0 10 z" fill="#5a6192" /></marker>`;
   svg.appendChild(defs);
 
-  // --- edges first (so they sit behind nodes) ---
   nodes.forEach((n) => {
     const from = pos[n.id];
     if (!from) return;
@@ -393,7 +366,6 @@ function renderGraph(nodes) {
       const x2 = to.x;
       const y2 = to.y + nodeH / 2;
       const mx = (x1 + x2) / 2;
-      // smooth cubic curve between the two node edges
       line.setAttribute('d', `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`);
       line.setAttribute('fill', 'none');
       line.setAttribute('stroke', '#5a6192');
@@ -403,7 +375,6 @@ function renderGraph(nodes) {
     });
   });
 
-  // --- nodes ---
   Object.values(pos).forEach(({ x, y, node }) => {
     const color = TYPE_COLORS[node.type] || TYPE_COLORS.Default;
     const g = document.createElementNS(svgNS, 'g');
@@ -419,7 +390,6 @@ function renderGraph(nodes) {
     rect.setAttribute('stroke-width', '1.5');
     g.appendChild(rect);
 
-    // color stripe on the left
     const stripe = document.createElementNS(svgNS, 'rect');
     stripe.setAttribute('x', x);
     stripe.setAttribute('y', y);
@@ -467,10 +437,6 @@ function renderGraph(nodes) {
   return wrap;
 }
 
-// ---------- full-screen graph viewer (zoom + pan) ----------
-// Opened by clicking a graph. Mouse wheel / pinch zooms toward the cursor,
-// drag pans, and the toolbar has zoom in/out, Fit and 100% buttons.
-// Keyboard: + / - zoom, 0 fit, 1 actual size, arrows pan, Esc closes.
 function openGraphViewer(sourceSvg) {
   if (document.querySelector('.graph-viewer')) return;
 
@@ -551,7 +517,6 @@ function openGraphViewer(sourceSvg) {
     zoomAt(1 / scale, r.width / 2, r.height / 2);
   }
 
-  // --- mouse wheel / trackpad ---
   stage.addEventListener(
     'wheel',
     (e) => {
@@ -562,7 +527,6 @@ function openGraphViewer(sourceSvg) {
     { passive: false }
   );
 
-  // --- drag to pan, two fingers to pinch ---
   const pointers = new Map();
   let pinchDist = 0;
   stage.addEventListener('pointerdown', (e) => {
@@ -604,7 +568,6 @@ function openGraphViewer(sourceSvg) {
     zoomAt(2, e.clientX - r.left, e.clientY - r.top);
   });
 
-  // --- toolbar ---
   function close() {
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('resize', onResize);
@@ -631,7 +594,6 @@ function openGraphViewer(sourceSvg) {
     if (!moved && e.target === stage) close();
   });
 
-  // --- keyboard ---
   function onKey(e) {
     const step = 60;
     if (e.key === 'Escape') return close();
@@ -670,8 +632,6 @@ function truncate(str, n) {
   return str.length > n ? str.slice(0, n - 1) + '…' : str;
 }
 
-// ---------- stats bar chart ----------
-// A little summary: how many of each node type, plus total connections.
 function renderStats(nodes) {
   const counts = {};
   let edges = 0;
@@ -684,7 +644,6 @@ function renderStats(nodes) {
   const wrap = document.createElement('div');
   wrap.className = 'stats';
 
-  // summary pills
   const summary = document.createElement('div');
   summary.className = 'stats-summary';
   summary.innerHTML = `
@@ -693,7 +652,6 @@ function renderStats(nodes) {
     <span class="stat-pill"><b>${Object.keys(counts).length}</b> types</span>`;
   wrap.appendChild(summary);
 
-  // bar per type
   Object.keys(counts).forEach((type) => {
     const color = TYPE_COLORS[type] || TYPE_COLORS.Default;
     const pct = Math.round((counts[type] / total) * 100);
@@ -738,7 +696,6 @@ $('deleteBtn').onclick = async () => {
   }
 };
 
-// ---------- AI generate ----------
 let lastArchitecture = null;
 
 $('generateForm').onsubmit = async (e) => {
@@ -795,18 +752,15 @@ function renderGenResult(arch) {
 
   refreshSaveTargets();
 
-  // Toggle the "new project title" box when "Create new project…" is picked.
   $('saveTarget').onchange = () => {
     $('newProjName').classList.toggle('hidden', $('saveTarget').value !== '__new__');
   };
-  // Prefill the new-project name with the AI title for convenience.
   $('newProjName').value = arch.title || 'New Project';
 
   $('applyBtn').onclick = applyArchitecture;
   $('discardBtn').onclick = clearGenResult;
 }
 
-// Fills the "Save to project" dropdown with existing projects + a create option.
 function refreshSaveTargets() {
   const select = $('saveTarget');
   if (!select) return; // result panel not open
@@ -822,7 +776,6 @@ function refreshSaveTargets() {
   if (prev) select.value = prev;
 }
 
-// Hide + reset the generated-plan panel (keeps the screen dynamic).
 function clearGenResult() {
   lastArchitecture = null;
   const box = $('genResult');
@@ -843,7 +796,6 @@ async function applyArchitecture() {
     let project;
 
     if (target === '__new__') {
-      // Create a fresh project from the generated plan.
       const title = ($('newProjName').value || lastArchitecture.title || 'New Project').trim();
       const res = await api('/api/projects', {
         method: 'POST',
@@ -857,7 +809,6 @@ async function applyArchitecture() {
       project = res.project;
       toast('New project created from plan');
     } else {
-      // Saving into an existing project - warn if it would overwrite nodes.
       const existing = allProjects.find((p) => p._id === target);
       if (existing && existing.nodes && existing.nodes.length) {
         const ok = confirm(
@@ -874,7 +825,6 @@ async function applyArchitecture() {
       toast('Architecture saved to project');
     }
 
-    // Dynamic: clear the generated panel and show the saved project.
     clearGenResult();
     await loadProjects();
     selectProject(project);
@@ -883,9 +833,6 @@ async function applyArchitecture() {
   }
 }
 
-// ---------- Download as Doc (Google Docs friendly) ----------
-// Builds a Word/Docs-compatible .doc file (HTML-based) and downloads it.
-// Open it in Google Docs via File > Open > Upload.
 $('docBtn').onclick = () => {
   if (!selectedProject) return;
   const p = selectedProject;
@@ -933,7 +880,6 @@ $('docBtn').onclick = () => {
   toast('Downloaded .doc — open it in Google Docs');
 };
 
-// ---------- GitHub export ----------
 $('exportBtn').onclick = async () => {
   if (!selectedProject) return;
   if (!selectedProject.nodes || !selectedProject.nodes.length) {
@@ -954,7 +900,6 @@ $('exportBtn').onclick = async () => {
   }
 };
 
-// ---------- Socket.IO live updates ----------
 function connectSocket() {
   if (socket) return;
   socket = io({ auth: { token } }); // the server rejects sockets without a valid JWT
@@ -965,7 +910,6 @@ function connectSocket() {
   });
   socket.on('connect_error', (err) => console.warn('[socket] connection refused:', err.message));
 
-  // Another client (or this one) updated a project.
   socket.on('project_updated', (project) => {
     if (selectedProject && project._id === selectedProject._id) {
       selectProject(project, { refreshList: false });
@@ -980,7 +924,6 @@ function connectSocket() {
   });
   socket.on('project_deleted', async ({ id }) => {
     await loadProjects();
-    // Close the detail view if the project we're looking at is gone.
     if (selectedProject && (id === selectedProject._id || !allProjects.some((p) => p._id === selectedProject._id))) {
       closeDetail();
       toast('This project was deleted', 'err');
@@ -988,7 +931,6 @@ function connectSocket() {
     if (isAdmin()) loadAdmin();
   });
 
-  // Live presence: who else is viewing this project right now.
   socket.on('project_viewers', ({ projectId, viewers }) => {
     if (!selectedProject || projectId !== selectedProject._id) return;
     const others = viewers.filter((v) => v.id !== myId());
@@ -999,7 +941,6 @@ function connectSocket() {
       : '';
   });
 
-  // An admin changed this user's role: update the UI immediately.
   socket.on('role_changed', ({ role }) => {
     currentUser.role = role;
     localStorage.setItem('user', JSON.stringify(currentUser));
@@ -1014,7 +955,6 @@ function connectSocket() {
   socket.on('account_deleted', () => logout('Your account was removed by an admin.'));
 }
 
-// ---------- RAWG: similar games ----------
 async function loadSimilarGames(search) {
   const box = $('similarGames');
   box.innerHTML = '<span class="muted">Loading…</span>';
@@ -1046,16 +986,15 @@ $('similarForm').onsubmit = (e) => {
   loadSimilarGames($('similarSearch').value.trim());
 };
 
-// ---------- Admin panel (admin role only) ----------
 async function loadAdmin() {
   if (!isAdmin()) return;
   try {
     const [{ stats }, { users }] = await Promise.all([api('/api/admin/stats'), api('/api/admin/users')]);
 
     $('adminStats').innerHTML = `
-      <span class="stat-pill"><b>${stats.users}</b> users</span>
-      <span class="stat-pill"><b>${stats.admins}</b> admins</span>
-      <span class="stat-pill"><b>${stats.projects}</b> projects</span>
+      <span class="stat-pill"><b>${stats.users}</b> ${plural(stats.users, 'user')}</span>
+      <span class="stat-pill"><b>${stats.admins}</b> ${plural(stats.admins, 'admin')}</span>
+      <span class="stat-pill"><b>${stats.projects}</b> ${plural(stats.projects, 'project')}</span>
       <span class="stat-pill"><b>${stats.onlineSockets}</b> online</span>`;
 
     const list = $('userList');
@@ -1067,7 +1006,7 @@ async function loadAdmin() {
       li.innerHTML = `
         <div class="ui-main">
           <div class="pt">${escapeHtml(u.name)}${self ? ' <span class="tag">you</span>' : ''}</div>
-          <div class="pg">${escapeHtml(u.email)} · ${u.projectCount} project(s)</div>
+          <div class="pg">${escapeHtml(u.email)} · ${u.projectCount} ${plural(u.projectCount, 'project')}</div>
         </div>
         <div class="ui-actions">
           <select aria-label="Role for ${escapeHtml(u.name)}" ${self ? 'disabled' : ''}>
@@ -1092,7 +1031,7 @@ async function loadAdmin() {
       const removeBtn = li.querySelector('button');
       if (removeBtn) {
         removeBtn.onclick = async () => {
-          if (!confirm(`Remove ${u.name} and their ${u.projectCount} project(s)? This cannot be undone.`)) return;
+          if (!confirm(`Remove ${u.name} and their ${u.projectCount} ${plural(u.projectCount, 'project')}? This cannot be undone.`)) return;
           try {
             const res = await api(`/api/admin/users/${u.id}`, { method: 'DELETE' });
             toast(res.message);
@@ -1112,7 +1051,10 @@ async function loadAdmin() {
 
 $('adminRefreshBtn').onclick = loadAdmin;
 
-// ---------- utils ----------
+function plural(n, word) {
+  return n === 1 ? word : `${word}s`;
+}
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -1121,12 +1063,10 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// ---------- boot ----------
 if (token && currentUser) {
   // Verify the stored token is still valid, else show auth.
   api('/api/auth/me')
     .then((data) => {
-      // Pick up role changes made while we were away.
       currentUser = data.user;
       localStorage.setItem('user', JSON.stringify(currentUser));
       showApp();

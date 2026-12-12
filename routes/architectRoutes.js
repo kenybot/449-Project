@@ -6,7 +6,6 @@ const { generate } = require('../controllers/architectController');
 
 const router = express.Router();
 
-// POST /api/architect/generate  (logged in + rate limited, Gemini + RAWG)
 router.post('/generate', aiLimiter, authMiddleware, generateRules, handleValidation, generate);
 
 module.exports = router;

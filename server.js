@@ -18,7 +18,6 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 const { initSockets } = require('./sockets');
 const { seed } = require('./config/seed');
 
-// ---------- configuration ----------
 const PORT = process.env.PORT || 5000;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/game_architect';
 const isProduction = process.env.NODE_ENV === 'production';
@@ -29,7 +28,6 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
   process.exit(1);
 }
 
-// Comma-separated list of allowed origins, or allow all if unset.
 const corsOrigin = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
   : '*';
@@ -40,28 +38,23 @@ const app = express();
 // rate limiting sees the real client IP instead of the proxy's.
 if (isProduction) app.set('trust proxy', 1);
 
-// ---------- security + parsing middleware ----------
 // helmet sets safe HTTP headers; CSP is relaxed so the frontend in /public
 // can load its own scripts/styles and RAWG cover images.
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: corsOrigin }));
 app.use(express.json({ limit: '100kb' }));
 
-// Serve the static frontend from /public.
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ---------- HTTP + Socket.IO on the same port ----------
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: corsOrigin } });
 app.set('io', io); // controllers broadcast via req.app.get('io')
 initSockets(io);
 
-// ---------- routes ----------
 app.get('/api', (req, res) => {
   res.json({ success: true, message: 'Game Architect API is running' });
 });
 
-// Health check for the hosting platform and the demo.
 app.get('/api/health', (req, res) => {
   const dbUp = mongoose.connection.readyState === 1;
   res.status(dbUp ? 200 : 503).json({
@@ -79,11 +72,9 @@ app.use('/api/architect', architectRoutes);
 app.use('/api/export', exportRoutes);
 app.use('/api/admin', adminRoutes);
 
-// 404 for unknown API routes + centralized error handler (must be last).
 app.use('/api', notFound);
 app.use(errorHandler);
 
-// ---------- startup ----------
 async function start() {
   try {
     await mongoose.connect(MONGODB_URI);
@@ -100,7 +91,6 @@ async function start() {
   }
 }
 
-// Graceful shutdown (hosting platforms send SIGTERM on redeploy).
 function shutdown(signal) {
   console.log(`${signal} received, shutting down...`);
   // io.close() disconnects sockets and closes the underlying HTTP server.
