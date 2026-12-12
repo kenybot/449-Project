@@ -1,7 +1,5 @@
 const { validationResult, body, param, query } = require('express-validator');
 
-// Runs after a set of express-validator rules. If any failed, returns a
-// uniform 400 payload; otherwise passes to the controller.
 function handleValidation(req, res, next) {
   const result = validationResult(req);
   if (result.isEmpty()) return next();
@@ -13,15 +11,11 @@ function handleValidation(req, res, next) {
   });
 }
 
-// ---- Shared pieces ----
-
 const MAX_NODES = 50;
 const NODE_TYPES = ['Class', 'Component', 'StateMachine'];
 
-// :id must be a valid MongoDB ObjectId.
 const idParamRules = [param('id').isMongoId().withMessage('Invalid id')];
 
-// Shape check for an architecture "nodes" array.
 function nodesRule(field, { required = false } = {}) {
   let chain = body(field);
   if (!required) chain = chain.optional();
@@ -39,8 +33,6 @@ function nodesRule(field, { required = false } = {}) {
       .withMessage('Node connections must be an array'),
   ];
 }
-
-// ---- Reusable rule sets ----
 
 const registerRules = [
   body('name').trim().notEmpty().withMessage('Name is required')
@@ -63,7 +55,6 @@ const createProjectRules = [
   ...nodesRule('nodes'),
 ];
 
-// Same as create, but every field is optional (partial update).
 const updateProjectRules = [
   ...idParamRules,
   body('title').optional().trim().notEmpty().withMessage('Title cannot be empty')

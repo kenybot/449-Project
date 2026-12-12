@@ -1,8 +1,5 @@
 const mongoose = require('mongoose');
 
-// A project is one game design the user is working on.
-// "nodes" holds the pieces of the system design (classes, components,
-// state machines) and how they connect, as produced by the AI architect.
 const projectSchema = new mongoose.Schema(
   {
     title: {
@@ -22,13 +19,10 @@ const projectSchema = new mongoose.Schema(
       default: '',
       maxlength: 2000,
     },
-    // [{ id, type: 'Class'|'Component'|'StateMachine', label, connections: [id] }]
     nodes: {
       type: Array,
       default: [],
     },
-    // The user who created this project. Only the owner (or an admin)
-    // may update or delete it.
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

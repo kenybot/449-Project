@@ -3,8 +3,6 @@ const httpError = require('../utils/httpError');
 
 const OWNER_FIELDS = 'name role';
 
-// Can this user modify this project?
-// Admins can modify anything; regular users only projects they own.
 function canModify(user, project) {
   if (user.role === 'admin') return true;
   if (!project.owner) return false; // unowned/legacy projects: admin only
@@ -12,16 +10,12 @@ function canModify(user, project) {
   return ownerId.toString() === user._id.toString();
 }
 
-// Load a project by :id or fail with 404.
 async function findProjectOr404(id) {
   const project = await Project.findById(id).populate('owner', OWNER_FIELDS);
   if (!project) throw httpError(404, 'Project not found');
   return project;
 }
 
-// GET /api/projects?mine=true
-// Public list (lets visitors browse designs). With ?mine=true and a
-// logged-in user, only that user's projects.
 async function listProjects(req, res, next) {
   try {
     const filter = {};
@@ -38,7 +32,6 @@ async function listProjects(req, res, next) {
   }
 }
 
-// GET /api/projects/:id
 async function getProject(req, res, next) {
   try {
     const project = await findProjectOr404(req.params.id);
@@ -48,7 +41,6 @@ async function getProject(req, res, next) {
   }
 }
 
-// POST /api/projects  (logged in)
 async function createProject(req, res, next) {
   try {
     const { title, genre, description, nodes } = req.body;
@@ -62,7 +54,6 @@ async function createProject(req, res, next) {
     });
     const project = await created.populate('owner', OWNER_FIELDS);
 
-    // Real-time: everyone's project list refreshes.
     const io = req.app.get('io');
     if (io) io.emit('project_created', project);
 
@@ -72,7 +63,6 @@ async function createProject(req, res, next) {
   }
 }
 
-// PUT /api/projects/:id  (owner or admin)
 async function updateProject(req, res, next) {
   try {
     const project = await findProjectOr404(req.params.id);
@@ -88,7 +78,6 @@ async function updateProject(req, res, next) {
 
     await project.save();
 
-    // Real-time: anyone viewing this project sees the change; lists refresh.
     const io = req.app.get('io');
     if (io) io.emit('project_updated', project);
 
@@ -98,7 +87,6 @@ async function updateProject(req, res, next) {
   }
 }
 
-// DELETE /api/projects/:id  (owner or admin)
 async function deleteProject(req, res, next) {
   try {
     const project = await findProjectOr404(req.params.id);

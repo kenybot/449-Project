@@ -3,7 +3,6 @@ const User = require('../models/User');
 const Project = require('../models/Project');
 const httpError = require('../utils/httpError');
 
-// GET /api/admin/users  - every account plus how many projects it owns
 async function listUsers(req, res, next) {
   try {
     const [users, counts] = await Promise.all([
@@ -29,7 +28,6 @@ async function listUsers(req, res, next) {
   }
 }
 
-// PATCH /api/admin/users/:id/role  Body: { role: 'user' | 'admin' }
 async function updateRole(req, res, next) {
   try {
     if (req.params.id === String(req.user._id)) {
@@ -41,7 +39,6 @@ async function updateRole(req, res, next) {
     user.role = req.body.role;
     await user.save();
 
-    // Real-time: let that user's open sessions know their role changed.
     const io = req.app.get('io');
     if (io) io.to(`user_${user._id}`).emit('role_changed', { role: user.role });
 
@@ -55,7 +52,6 @@ async function updateRole(req, res, next) {
   }
 }
 
-// DELETE /api/admin/users/:id  - removes the account and its projects
 async function deleteUser(req, res, next) {
   try {
     if (req.params.id === String(req.user._id)) {
@@ -84,7 +80,6 @@ async function deleteUser(req, res, next) {
   }
 }
 
-// GET /api/admin/stats  - system overview for the admin dashboard
 async function getStats(req, res, next) {
   try {
     const [users, admins, projects, byGenre] = await Promise.all([

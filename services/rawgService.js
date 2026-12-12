@@ -1,9 +1,3 @@
-// rawgService.js
-// Wraps the public RAWG Video Games Database API. Used both by the
-// /api/games/reference endpoint and by the AI architect, which feeds
-// similar real games to Gemini as design references.
-// Falls back to built-in sample data if no key is set or the call fails.
-
 const axios = require('axios');
 
 const MOCK_GAMES = [
@@ -15,7 +9,6 @@ const MOCK_GAMES = [
   { id: 3070, slug: 'slay-the-spire', name: 'Slay the Spire', genres: ['Strategy', 'Card', 'Indie'], rating: 4.3, released: '2019-01-23', image: null },
 ];
 
-// Clamp a requested result count to 1..10.
 function clampLimit(value, fallback = 3) {
   let limit = parseInt(value, 10) || fallback;
   if (limit < 1) limit = 1;
@@ -23,10 +16,6 @@ function clampLimit(value, fallback = 3) {
   return limit;
 }
 
-/**
- * Search RAWG for games matching a query.
- * @returns {Promise<{games: Array, fallback: boolean}>}
- */
 async function searchGames(search = 'survival', limit = 3) {
   const size = clampLimit(limit);
   const apiKey = process.env.RAWG_API_KEY;

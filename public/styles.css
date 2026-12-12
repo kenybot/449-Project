@@ -149,7 +149,7 @@ body {
   .app-view { grid-template-columns: 1fr; }
 }
 
-/* ===================== Node graph ===================== */
+/* Node graph */
 .graph-wrap { margin-top: 8px; }
 .graph-legend {
   display: flex; gap: 16px; margin-bottom: 10px; font-size: 14px; color: var(--muted);
@@ -164,7 +164,7 @@ body {
 .graph-svg { min-width: 100%; display: block; }
 .graph-svg text { font-family: system-ui, sans-serif; }
 
-/* ===================== Stats / chart ===================== */
+/* Stats / chart */
 .stats { margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
 .stats-summary { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
 .stat-pill {
@@ -178,7 +178,7 @@ body {
 .bar-fill { display: block; height: 100%; border-radius: 6px; transition: width 0.4s ease; }
 .bar-count { font-size: 12px; color: var(--text); text-align: right; }
 
-/* ===================== Dropdowns / save bar ===================== */
+/* Dropdowns / save bar */
 .genre-select {
   background: var(--panel-2); border: 1px solid var(--border);
   border-radius: 8px; padding: 10px 12px; color: var(--text);
@@ -198,7 +198,7 @@ body {
 }
 .new-proj-input:focus { outline: none; border-color: var(--primary); }
 
-/* ===================== Roles / ownership ===================== */
+/* Roles / ownership */
 .role-badge {
   display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px;
   margin-left: 6px; text-transform: uppercase; letter-spacing: 0.4px;
@@ -231,7 +231,7 @@ body {
 }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 
-/* ===================== Admin panel ===================== */
+/* Admin panel */
 .user-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .user-item {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -246,7 +246,7 @@ body {
   border-radius: 6px; padding: 5px 6px; font-size: 12px;
 }
 
-/* ===================== RAWG similar games ===================== */
+/* RAWG similar games */
 .src { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
 #similarForm { margin-bottom: 12px; align-items: center; }
 #similarForm input {
@@ -276,7 +276,7 @@ body {
   padding: 3px 10px; font-size: 12px;
 }
 
-/* ===================== Graph viewer (click a graph to enlarge) ===================== */
+/* Graph viewer (click a graph to enlarge) */
 .graph-scroll { cursor: zoom-in; transition: border-color 0.15s; }
 .graph-scroll:hover, .graph-scroll:focus-visible { border-color: var(--primary); outline: none; }
 .graph-legend { flex-wrap: wrap; }

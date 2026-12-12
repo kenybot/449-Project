@@ -1,9 +1,5 @@
 const mongoose = require('mongoose');
 
-// Roles:
-//   user  - can create projects and edit/delete only their own
-//   admin - can edit/delete any project, manage users and roles,
-//           view system stats, and export to GitHub
 const ROLES = ['user', 'admin'];
 
 const userSchema = new mongoose.Schema(
@@ -21,7 +17,6 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
-    // bcrypt hash, never the plain password. Excluded from queries by default.
     password: {
       type: String,
       required: true,
@@ -36,7 +31,6 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Never send the password hash back in JSON responses.
 userSchema.set('toJSON', {
   transform: (doc, ret) => {
     delete ret.password;

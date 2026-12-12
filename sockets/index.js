@@ -1,15 +1,3 @@
-// Socket.IO setup: authenticated connections + live project presence.
-//
-// Events the server emits:
-//   project_created / project_updated / project_deleted  (from controllers)
-//   project_viewers  { projectId, viewers: [{ id, name }] }  - who is looking at a project
-//   role_changed     { role }   - to one user, after an admin changes their role
-//   account_deleted             - to one user, after an admin removes them
-//
-// Events the client sends:
-//   join_project  projectId     - start viewing a project (leaves the previous one)
-//   leave_project               - stop viewing
-
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const User = require('../models/User');
@@ -18,7 +6,6 @@ function roomFor(projectId) {
   return `project_${projectId}`;
 }
 
-// Everyone currently in a project's room, de-duplicated by user.
 async function viewersOf(io, projectId) {
   const sockets = await io.in(roomFor(projectId)).fetchSockets();
   const seen = new Map();
@@ -54,7 +41,6 @@ function initSockets(io) {
     const { user } = socket.data;
     console.log(`[socket] ${user.name} connected (${socket.id})`);
 
-    // Personal room so the server can notify this user directly.
     socket.join(`user_${user.id}`);
 
     socket.on('join_project', async (projectId) => {
