@@ -188,4 +188,4 @@ All responses are JSON. Errors always look like `{ "success": false, "message": 
 
 ## AI assistance
 
-This project was built with help from Claude (Anthropic) for code generation, refactoring and review. I chose the design, reviewed the code and deployed it myself. Gemini is also part of the app itself, as the AI Architect feature.
+Claude (Anthropic) assisted with code generation, refactoring and review on this project, and I deployed it myself. Gemini is also part of the app itself, as the AI Architect feature.
