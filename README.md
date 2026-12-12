@@ -185,3 +185,7 @@ All responses are JSON. Errors always look like `{ "success": false, "message": 
 - Rate limits and socket presence are kept in memory, so they're per instance. Scaling to several instances would need a shared store (e.g. Redis) and the Socket.IO Redis adapter.
 - Editing is last-write-wins: two people saving the same project at the same moment don't merge changes. The live presence indicator shows who else is viewing.
 - The Render free plan sleeps when idle, so the first request after a while can take about 30 seconds.
+
+## AI assistance
+
+This project was built with help from Claude (Anthropic) for code generation, refactoring and review. I chose the design, reviewed the code and deployed it myself. Gemini is also part of the app itself, as the AI Architect feature.
