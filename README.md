@@ -8,7 +8,7 @@ live for everyone viewing them, and admins can export starter code to GitHub.
 
 Built for CPSC 449 (Web Back-End Engineering), Fall 2026.
 
-**Live deployment:** https://YOUR-SERVICE.onrender.com  ← _replace after deploying (see [Deployment](#deployment))_
+**Live deployment:** [https://YOUR-SERVICE.onrender.com ](https://four49-project.onrender.com/) ← _replace after deploying (see [Deployment](#deployment))_
 
 ## Features
 
