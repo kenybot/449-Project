@@ -91,7 +91,6 @@ function showApp() {
   $('adminCard').classList.toggle('hidden', !isAdmin());
   if (isAdmin()) loadAdmin();
   setupGenreSelect('projGenre', 'projGenreOtherWrap');
-  setupGenreSelect('genGenre', 'genGenreOtherWrap');
   connectSocket();
   loadProjects();
 }
@@ -210,28 +209,6 @@ function renderProjects(projects) {
     list.appendChild(li);
   });
 }
-
-$('createForm').onsubmit = async (e) => {
-  e.preventDefault();
-  try {
-    const data = await api('/api/projects', {
-      method: 'POST',
-      body: {
-        title: $('projTitle').value,
-        genre: readGenre('projGenre', 'projGenreOther') || 'General',
-        description: $('projDesc').value,
-        visibility: $('projVisibility').value,
-        nodes: [],
-      },
-    });
-    toast('Project created');
-    e.target.reset();
-    await loadProjects();
-    selectProject(data.project);
-  } catch (err) {
-    toast(err.message, 'err');
-  }
-};
 
 $('refreshBtn').onclick = loadProjects;
 
@@ -701,23 +678,64 @@ $('deleteBtn').onclick = async () => {
 
 let lastArchitecture = null;
 
-$('generateForm').onsubmit = async (e) => {
+let newMode = 'ai';
+
+function setMode(mode) {
+  newMode = mode;
+  const ai = mode === 'ai';
+  $('modeAi').classList.toggle('active', ai);
+  $('modeBlank').classList.toggle('active', !ai);
+  $('modeHint').textContent = ai
+    ? 'Describe a game idea and let Gemini design its system architecture.'
+    : 'Start with an empty project and add to it later.';
+  $('descLabel').textContent = ai ? 'Game idea' : 'Description';
+  $('projDesc').required = ai;
+  $('projDesc').placeholder = ai
+    ? 'A survival game where you build shelter and hunt for food'
+    : 'Short summary';
+  $('projTitle').required = !ai;
+  $('projTitle').placeholder = ai ? 'Optional, the AI suggests one' : 'e.g. Dungeon Crawler';
+  $('newBtn').textContent = ai ? 'Generate' : 'Create';
+  if (!ai) clearGenResult();
+}
+$('modeAi').onclick = () => setMode('ai');
+$('modeBlank').onclick = () => setMode('blank');
+
+$('newForm').onsubmit = async (e) => {
   e.preventDefault();
-  const btn = $('genBtn');
+  const form = e.target;
+  const btn = $('newBtn');
   btn.disabled = true;
-  btn.textContent = 'Generating…';
+  btn.textContent = newMode === 'ai' ? 'Generating…' : 'Creating…';
   try {
-    const data = await api('/api/architect/generate', {
-      method: 'POST',
-      body: { description: $('genDesc').value, genre: readGenre('genGenre', 'genGenreOther') || 'General' },
-    });
-    lastArchitecture = data.architecture;
-    renderGenResult(data.architecture);
+    if (newMode === 'blank') {
+      const data = await api('/api/projects', {
+        method: 'POST',
+        body: {
+          title: $('projTitle').value,
+          genre: readGenre('projGenre', 'projGenreOther') || 'General',
+          description: $('projDesc').value,
+          visibility: $('projVisibility').value,
+          nodes: [],
+        },
+      });
+      toast('Project created');
+      form.reset();
+      await loadProjects();
+      selectProject(data.project);
+    } else {
+      const data = await api('/api/architect/generate', {
+        method: 'POST',
+        body: { description: $('projDesc').value, genre: readGenre('projGenre', 'projGenreOther') || 'General' },
+      });
+      lastArchitecture = data.architecture;
+      renderGenResult(data.architecture);
+    }
   } catch (err) {
     toast(err.message, 'err');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Generate';
+    btn.textContent = newMode === 'ai' ? 'Generate' : 'Create';
   }
 };
 
@@ -741,13 +759,13 @@ function renderGenResult(arch) {
     <div class="stats-row" id="genStats"></div>
     <div id="genGraph"></div>
     <div class="save-bar">
-      <label class="grow">Save to project
+      <label class="grow">Save as
         <select id="saveTarget" class="genre-select"></select>
       </label>
       <button id="applyBtn" class="btn btn-primary small">Save</button>
       <button id="discardBtn" class="btn btn-ghost small">Discard</button>
     </div>
-    <input type="text" id="newProjName" class="hidden new-proj-input"
+    <input type="text" id="newProjName" class="new-proj-input"
       placeholder="New project title" />`;
 
   $('genStats').appendChild(renderStats(arch.nodes || []));
@@ -758,7 +776,7 @@ function renderGenResult(arch) {
   $('saveTarget').onchange = () => {
     $('newProjName').classList.toggle('hidden', $('saveTarget').value !== '__new__');
   };
-  $('newProjName').value = arch.title || 'New Project';
+  $('newProjName').value = $('projTitle').value.trim() || arch.title || 'New Project';
 
   $('applyBtn').onclick = applyArchitecture;
   $('discardBtn').onclick = clearGenResult;
@@ -769,8 +787,7 @@ function refreshSaveTargets() {
   if (!select) return; // result panel not open
   const prev = select.value;
   const opts = [
-    '<option value="">— Choose project —</option>',
-    '<option value="__new__">➕ Create new project…</option>',
+    '<option value="__new__">New project</option>',
     ...allProjects.filter(canModify).map(
       (p) => `<option value="${p._id}">${escapeHtml(p.title)}${p.nodes && p.nodes.length ? ' (has ' + p.nodes.length + ' nodes)' : ''}</option>`
     ),
@@ -806,6 +823,7 @@ async function applyArchitecture() {
           title,
           genre: lastArchitecture.genre || 'General',
           description: lastArchitecture.summary || '',
+          visibility: $('projVisibility').value,
           nodes: lastArchitecture.nodes,
         },
       });
@@ -829,6 +847,7 @@ async function applyArchitecture() {
     }
 
     clearGenResult();
+    $('newForm').reset();
     await loadProjects();
     selectProject(project);
   } catch (err) {

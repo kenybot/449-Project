@@ -59,33 +59,8 @@
 
     <!-- app view -->
     <section id="appView" class="app-view hidden">
-      <!-- LEFT: projects + create -->
+      <!-- LEFT: projects + admin -->
       <aside class="sidebar">
-        <div class="card">
-          <h2>New Project</h2>
-          <form id="createForm" class="form">
-            <label>Title
-              <input type="text" id="projTitle" required placeholder="e.g. Dungeon Crawler" />
-            </label>
-            <label>Genre
-              <select id="projGenre" class="genre-select"></select>
-            </label>
-            <label class="genre-other hidden" id="projGenreOtherWrap">Custom genre
-              <input type="text" id="projGenreOther" placeholder="e.g. Metroidvania" />
-            </label>
-            <label>Description
-              <textarea id="projDesc" rows="2" placeholder="Short summary"></textarea>
-            </label>
-            <label>Visibility
-              <select id="projVisibility" class="genre-select">
-                <option value="private">Private (only you and admins)</option>
-                <option value="public">Public (everyone can view)</option>
-              </select>
-            </label>
-            <button type="submit" class="btn btn-primary">Create</button>
-          </form>
-        </div>
-
         <div class="card">
           <div class="card-head">
             <h2>Projects</h2>
@@ -110,25 +85,40 @@
         </div>
       </aside>
 
-      <!-- RIGHT: AI generator + detail -->
+      <!-- RIGHT: new project + detail -->
       <div class="workspace">
         <div class="card">
-          <h2>AI Architect</h2>
-          <p class="muted">Describe a game idea and let Gemini design its system architecture.</p>
-          <form id="generateForm" class="form">
-            <label>Game idea
-              <textarea id="genDesc" rows="3" required
+          <div class="card-head">
+            <h2>New Project</h2>
+            <div class="seg seg-inline" role="group" aria-label="How to start">
+              <button type="button" class="seg-btn active" id="modeAi">Generate with AI</button>
+              <button type="button" class="seg-btn" id="modeBlank">Blank</button>
+            </div>
+          </div>
+          <p class="muted" id="modeHint">Describe a game idea and let Gemini design its system architecture.</p>
+          <form id="newForm" class="form">
+            <div class="row">
+              <label class="grow">Title
+                <input type="text" id="projTitle" placeholder="Optional, the AI suggests one" />
+              </label>
+              <label class="grow">Genre
+                <select id="projGenre" class="genre-select"></select>
+              </label>
+              <label class="grow">Visibility
+                <select id="projVisibility" class="genre-select">
+                  <option value="private">Private (you and admins)</option>
+                  <option value="public">Public (everyone)</option>
+                </select>
+              </label>
+            </div>
+            <label class="genre-other hidden" id="projGenreOtherWrap">Custom genre
+              <input type="text" id="projGenreOther" placeholder="e.g. Deckbuilder" />
+            </label>
+            <label><span id="descLabel">Game idea</span>
+              <textarea id="projDesc" rows="3" required
                 placeholder="A survival game where you build shelter and hunt for food"></textarea>
             </label>
-            <div class="row">
-              <label class="grow">Genre
-                <select id="genGenre" class="genre-select"></select>
-              </label>
-              <button type="submit" class="btn btn-primary" id="genBtn">Generate</button>
-            </div>
-            <label class="genre-other hidden" id="genGenreOtherWrap">Custom genre
-              <input type="text" id="genGenreOther" placeholder="e.g. Deckbuilder" />
-            </label>
+            <button type="submit" class="btn btn-primary" id="newBtn">Generate</button>
           </form>
           <div id="genResult" class="gen-result hidden"></div>
         </div>
