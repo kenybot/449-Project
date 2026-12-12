@@ -70,6 +70,8 @@
             <button id="filterAll" class="seg-btn active" type="button">All</button>
             <button id="filterMine" class="seg-btn" type="button">Mine</button>
           </div>
+          <input type="search" id="projSearch" class="search-input" placeholder="Search by title, genre or owner"
+            aria-label="Search projects" autocomplete="off" />
           <ul id="projectList" class="project-list"></ul>
         </div>
 
@@ -138,6 +140,17 @@
             Read-only: only the owner or an admin can edit this project.
           </p>
           <form id="editForm" class="form">
+            <div class="row">
+              <label class="grow">Title
+                <input type="text" id="editTitle" required maxlength="100" />
+              </label>
+              <label class="grow">Genre
+                <select id="editGenre" class="genre-select"></select>
+              </label>
+            </div>
+            <label class="genre-other hidden" id="editGenreOtherWrap">Custom genre
+              <input type="text" id="editGenreOther" placeholder="e.g. Deckbuilder" />
+            </label>
             <label>Description
               <textarea id="editDesc" rows="2"></textarea>
             </label>
