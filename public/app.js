@@ -203,7 +203,8 @@ function renderProjects(projects) {
     li.className = 'project-item' + (selectedProject && selectedProject._id === p._id ? ' active' : '');
     const mine = ownerIdOf(p) === myId();
     const by = mine ? 'you' : (p.owner && p.owner.name) || 'unassigned';
-    li.innerHTML = `<div class="pt">${escapeHtml(p.title)}${mine ? ' <span class="tag">yours</span>' : ''}</div>
+    const vis = p.visibility === 'public' ? 'public' : 'private';
+    li.innerHTML = `<div class="pt">${escapeHtml(p.title)}${mine ? ' <span class="tag">yours</span>' : ''} <span class="tag vis-${vis}">${vis}</span></div>
       <div class="pg">${escapeHtml(p.genre || 'General')} · by ${escapeHtml(by)}</div>`;
     li.onclick = () => selectProject(p);
     list.appendChild(li);
@@ -219,6 +220,7 @@ $('createForm').onsubmit = async (e) => {
         title: $('projTitle').value,
         genre: readGenre('projGenre', 'projGenreOther') || 'General',
         description: $('projDesc').value,
+        visibility: $('projVisibility').value,
         nodes: [],
       },
     });
@@ -249,8 +251,9 @@ function selectProject(p, { refreshList = true } = {}) {
   $('detailTitle').textContent = p.title;
   const owner = ownerIdOf(p) === myId() ? 'you' : (p.owner && p.owner.name) || 'unassigned';
   $('detailMeta').textContent =
-    `${p.genre || 'General'} · owned by ${owner} · ${p.description || 'No description'}`;
+    `${p.genre || 'General'} · ${p.visibility === 'public' ? 'public' : 'private'} · owned by ${owner} · ${p.description || 'No description'}`;
   $('editDesc').value = p.description || '';
+  $('editVisibility').value = p.visibility === 'public' ? 'public' : 'private';
 
   const editable = canModify(p);
   $('editForm').classList.toggle('hidden', !editable);
@@ -673,7 +676,7 @@ $('editForm').onsubmit = async (e) => {
   try {
     const data = await api(`/api/projects/${selectedProject._id}`, {
       method: 'PUT',
-      body: { description: $('editDesc').value },
+      body: { description: $('editDesc').value, visibility: $('editVisibility').value },
     });
     selectedProject = data.project;
     selectProject(data.project);

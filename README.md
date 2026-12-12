@@ -14,7 +14,7 @@ Built for CPSC 449 (Web Back-End Engineering), Fall 2026.
 
 - **REST API** with Express + MongoDB (Mongoose), layered as routes → controllers → services → models
 - **JWT authentication** with two roles, **`user`** and **`admin`** (RBAC)
-- **Full CRUD** on projects with ownership enforcement
+- **Full CRUD** on projects with ownership enforcement. Projects are **private by default**; the owner can make one public
 - **Three external APIs**, all part of the main workflow:
   - **RAWG Video Games DB** (public): "similar games" for each project, and references fed to the AI
   - **Google Gemini** (protected, API key): generates the architecture
@@ -85,6 +85,7 @@ Browser (public/)  ──HTTP──▶  routes/  ──▶  middleware (auth, ro
 | `genre` | String | default `"General"` |
 | `description` | String | ≤ 2000 chars |
 | `nodes` | Array | `[{ id, type: "Class"\|"Component"\|"StateMachine", label, connections: [id] }]`, ≤ 50 nodes |
+| `visibility` | String | `"private"` (default) or `"public"`; a missing value counts as private |
 | `owner` | ObjectId → User | indexed; set from the JWT on create |
 | `createdAt`, `updatedAt` | Date | automatic |
 
@@ -95,13 +96,14 @@ One user owns many projects. Removing a user (admin) also removes their projects
 - Register/login returns a JWT (`{ id, role }`, 7-day expiry) and the client sends `Authorization: Bearer <token>`.
 - `authMiddleware` verifies the token **and reloads the user from the database**, so a role change or account removal takes effect on the next request.
 - New sign-ups are always `user`. The first admin comes from `ADMIN_EMAIL`/`ADMIN_PASSWORD` at startup, and admins can promote others.
-- Socket.IO connections are rejected without a valid JWT.
+- Socket.IO connections are rejected without a valid JWT. Private projects are never broadcast to other users, and you can't join the presence room of a project you can't see.
 
 | Action | Visitor | `user` | `admin` |
 |--------|:------:|:------:|:-------:|
-| Browse projects, RAWG search | ✅ | ✅ | ✅ |
+| Browse **public** projects, RAWG search | ✅ | ✅ | ✅ |
+| See **private** projects | | own only | ✅ all |
 | Create projects, generate with AI | | ✅ | ✅ |
-| Edit / delete **own** projects | | ✅ | ✅ |
+| Edit / delete **own** projects, change their visibility | | ✅ | ✅ |
 | Edit / delete **any** project | | | ✅ |
 | Export to GitHub (uses the server's token) | | | ✅ |
 | View stats, list users, change roles, remove users | | | ✅ |
@@ -154,8 +156,8 @@ All responses are JSON. Errors always look like `{ "success": false, "message": 
 | POST | `/api/auth/register` | public (rate limited) | Create a `user` account, returns JWT |
 | POST | `/api/auth/login` | public (rate limited) | Log in, returns JWT |
 | GET | `/api/auth/me` | logged in | Current user |
-| GET | `/api/projects` | public | List projects (`?mine=true` with a token: only yours) |
-| GET | `/api/projects/:id` | public | One project |
+| GET | `/api/projects` | optional token | Projects you can see: public ones, plus your own (admins see all). `?mine=true` returns only yours |
+| GET | `/api/projects/:id` | optional token | One project; a private one is `404` for anyone but its owner and admins |
 | POST | `/api/projects` | logged in | Create project (`title`, `genre?`, `description?`, `nodes?`) |
 | PUT | `/api/projects/:id` | owner or admin | Partial update |
 | DELETE | `/api/projects/:id` | owner or admin | Delete |
@@ -172,7 +174,7 @@ All responses are JSON. Errors always look like `{ "success": false, "message": 
 | Direction | Event | Payload |
 |-----------|-------|---------|
 | client → server | `join_project` / `leave_project` | `projectId` / none |
-| server → all | `project_created`, `project_updated`, `project_deleted` | project / `{ id }` |
+| server → viewers of the project | `project_created`, `project_updated`, `project_deleted` | project / `{ id }`. Public projects go to everyone; private ones only to the owner and admins |
 | server → project room | `project_viewers` | `{ projectId, viewers: [{ id, name }] }` |
 | server → one user | `role_changed`, `account_deleted` | `{ role }` / none |
 

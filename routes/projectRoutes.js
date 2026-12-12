@@ -11,7 +11,7 @@ const c = require('../controllers/projectController');
 const router = express.Router();
 
 router.get('/', optionalAuth, c.listProjects);
-router.get('/:id', idParamRules, handleValidation, c.getProject);
+router.get('/:id', optionalAuth, idParamRules, handleValidation, c.getProject);
 
 router.post('/', authMiddleware, createProjectRules, handleValidation, c.createProject);
 router.put('/:id', authMiddleware, updateProjectRules, handleValidation, c.updateProject);

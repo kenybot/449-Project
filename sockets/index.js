@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const Project = require('../models/Project');
+const { canView } = require('../utils/projectAccess');
 
 function roomFor(projectId) {
   return `project_${projectId}`;
@@ -42,11 +44,16 @@ function initSockets(io) {
     console.log(`[socket] ${user.name} connected (${socket.id})`);
 
     socket.join(`user_${user.id}`);
+    if (user.role === 'admin') socket.join('admins');
 
     socket.on('join_project', async (projectId) => {
       if (!mongoose.isValidObjectId(projectId)) return;
       const previous = socket.data.projectId;
       if (previous === projectId) return;
+
+      // only join rooms for projects this user is allowed to see
+      const project = await Project.findById(projectId).select('owner visibility');
+      if (!project || !canView({ _id: user.id, role: user.role }, project)) return;
 
       if (previous) socket.leave(roomFor(previous));
       socket.data.projectId = projectId;

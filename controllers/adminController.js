@@ -40,7 +40,13 @@ async function updateRole(req, res, next) {
     await user.save();
 
     const io = req.app.get('io');
-    if (io) io.to(`user_${user._id}`).emit('role_changed', { role: user.role });
+    if (io) {
+      const room = io.in(`user_${user._id}`);
+      if (user.role === 'admin') room.socketsJoin('admins');
+      else room.socketsLeave('admins');
+      room.fetchSockets().then((sockets) => sockets.forEach((s) => { s.data.user.role = user.role; }));
+      io.to(`user_${user._id}`).emit('role_changed', { role: user.role });
+    }
 
     res.json({
       success: true,

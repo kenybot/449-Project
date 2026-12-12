@@ -1,14 +1,8 @@
 const Project = require('../models/Project');
 const httpError = require('../utils/httpError');
+const { canView, canModify, visibleFilter, emitProject, emitDeleted, isPublic } = require('../utils/projectAccess');
 
 const OWNER_FIELDS = 'name role';
-
-function canModify(user, project) {
-  if (user.role === 'admin') return true;
-  if (!project.owner) return false; // unowned/legacy projects: admin only
-  const ownerId = project.owner._id || project.owner;
-  return ownerId.toString() === user._id.toString();
-}
 
 async function findProjectOr404(id) {
   const project = await Project.findById(id).populate('owner', OWNER_FIELDS);
@@ -18,7 +12,7 @@ async function findProjectOr404(id) {
 
 async function listProjects(req, res, next) {
   try {
-    const filter = {};
+    const filter = visibleFilter(req.user);
     if (req.query.mine === 'true') {
       if (!req.user) return next(httpError(401, 'Log in to filter by your projects'));
       filter.owner = req.user._id;
@@ -35,6 +29,8 @@ async function listProjects(req, res, next) {
 async function getProject(req, res, next) {
   try {
     const project = await findProjectOr404(req.params.id);
+    // 404 instead of 403 so private projects don't reveal that they exist
+    if (!canView(req.user, project)) throw httpError(404, 'Project not found');
     res.json({ success: true, project });
   } catch (err) {
     next(err);
@@ -43,19 +39,19 @@ async function getProject(req, res, next) {
 
 async function createProject(req, res, next) {
   try {
-    const { title, genre, description, nodes } = req.body;
+    const { title, genre, description, nodes, visibility } = req.body;
 
     const created = await Project.create({
       title,
       genre: genre || 'General',
       description,
       nodes,
+      visibility: visibility || 'private',
       owner: req.user._id,
     });
     const project = await created.populate('owner', OWNER_FIELDS);
 
-    const io = req.app.get('io');
-    if (io) io.emit('project_created', project);
+    emitProject(req.app.get('io'), 'project_created', project);
 
     res.status(201).json({ success: true, message: 'Project created', project });
   } catch (err) {
@@ -70,16 +66,17 @@ async function updateProject(req, res, next) {
       return next(httpError(403, 'You can only edit your own projects'));
     }
 
-    const { title, genre, description, nodes } = req.body;
+    const { title, genre, description, nodes, visibility } = req.body;
+    const wasPublic = isPublic(project);
     if (title !== undefined) project.title = title;
     if (genre !== undefined) project.genre = genre;
     if (description !== undefined) project.description = description;
     if (nodes !== undefined) project.nodes = nodes;
+    if (visibility !== undefined) project.visibility = visibility;
 
     await project.save();
 
-    const io = req.app.get('io');
-    if (io) io.emit('project_updated', project);
+    emitProject(req.app.get('io'), 'project_updated', project, { wasPublic });
 
     res.json({ success: true, message: 'Project updated', project });
   } catch (err) {
@@ -96,8 +93,7 @@ async function deleteProject(req, res, next) {
 
     await project.deleteOne();
 
-    const io = req.app.get('io');
-    if (io) io.emit('project_deleted', { id: req.params.id });
+    emitDeleted(req.app.get('io'), project);
 
     res.json({ success: true, message: 'Project deleted', id: req.params.id });
   } catch (err) {
@@ -106,7 +102,6 @@ async function deleteProject(req, res, next) {
 }
 
 module.exports = {
-  canModify,
   findProjectOr404,
   listProjects,
   getProject,
