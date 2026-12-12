@@ -75,6 +75,22 @@ function setupGenreSelect(selectId, otherWrapId) {
   select.dataset.ready = '1';
 }
 
+function setGenre(selectId, otherWrapId, otherInputId, genre) {
+  const select = $(selectId);
+  const other = $(otherInputId);
+  if (!genre || genre === 'General') {
+    select.value = '';
+    other.value = '';
+  } else if (POPULAR_GENRES.includes(genre)) {
+    select.value = genre;
+    other.value = '';
+  } else {
+    select.value = 'Other…';
+    other.value = genre;
+  }
+  $(otherWrapId).classList.toggle('hidden', select.value !== 'Other…');
+}
+
 function readGenre(selectId, otherInputId) {
   const select = $(selectId);
   if (select.value === 'Other…') {
@@ -91,6 +107,7 @@ function showApp() {
   $('adminCard').classList.toggle('hidden', !isAdmin());
   if (isAdmin()) loadAdmin();
   setupGenreSelect('projGenre', 'projGenreOtherWrap');
+  setupGenreSelect('editGenre', 'editGenreOtherWrap');
   connectSocket();
   loadProjects();
 }
@@ -190,14 +207,21 @@ async function loadProjects() {
   }
 }
 
+function matchesSearch(p, term) {
+  const text = `${p.title} ${p.genre || ''} ${(p.owner && p.owner.name) || ''}`.toLowerCase();
+  return text.includes(term);
+}
+
 function renderProjects(projects) {
   const list = $('projectList');
   list.innerHTML = '';
-  if (projects.length === 0) {
-    list.innerHTML = '<li class="muted">No projects yet.</li>';
+  const term = $('projSearch').value.trim().toLowerCase();
+  const shown = term ? projects.filter((p) => matchesSearch(p, term)) : projects;
+  if (shown.length === 0) {
+    list.innerHTML = `<li class="muted">${projects.length ? 'No projects match your search.' : 'No projects yet.'}</li>`;
     return;
   }
-  projects.forEach((p) => {
+  shown.forEach((p) => {
     const li = document.createElement('li');
     li.className = 'project-item' + (selectedProject && selectedProject._id === p._id ? ' active' : '');
     const mine = ownerIdOf(p) === myId();
@@ -211,6 +235,7 @@ function renderProjects(projects) {
 }
 
 $('refreshBtn').onclick = loadProjects;
+$('projSearch').oninput = () => renderProjects(allProjects);
 
 function setFilter(f) {
   projectFilter = f;
@@ -229,6 +254,8 @@ function selectProject(p, { refreshList = true } = {}) {
   const owner = ownerIdOf(p) === myId() ? 'you' : (p.owner && p.owner.name) || 'unassigned';
   $('detailMeta').textContent =
     `${p.genre || 'General'} · ${p.visibility === 'public' ? 'public' : 'private'} · owned by ${owner} · ${p.description || 'No description'}`;
+  $('editTitle').value = p.title;
+  setGenre('editGenre', 'editGenreOtherWrap', 'editGenreOther', p.genre);
   $('editDesc').value = p.description || '';
   $('editVisibility').value = p.visibility === 'public' ? 'public' : 'private';
 
@@ -358,6 +385,10 @@ function renderGraph(nodes) {
   Object.values(pos).forEach(({ x, y, node }) => {
     const color = TYPE_COLORS[node.type] || TYPE_COLORS.Default;
     const g = document.createElementNS(svgNS, 'g');
+
+    const tip = document.createElementNS(svgNS, 'title');
+    tip.textContent = `${node.label || node.id || ''} (${node.type || 'Node'})`;
+    g.appendChild(tip);
 
     const rect = document.createElementNS(svgNS, 'rect');
     rect.setAttribute('x', x);
@@ -653,7 +684,12 @@ $('editForm').onsubmit = async (e) => {
   try {
     const data = await api(`/api/projects/${selectedProject._id}`, {
       method: 'PUT',
-      body: { description: $('editDesc').value, visibility: $('editVisibility').value },
+      body: {
+        title: $('editTitle').value,
+        genre: readGenre('editGenre', 'editGenreOther') || 'General',
+        description: $('editDesc').value,
+        visibility: $('editVisibility').value,
+      },
     });
     selectedProject = data.project;
     selectProject(data.project);
