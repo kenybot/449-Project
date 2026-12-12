@@ -23,6 +23,12 @@ const projectSchema = new mongoose.Schema(
       type: Array,
       default: [],
     },
+    // new projects are private; the owner can make one public
+    visibility: {
+      type: String,
+      enum: ['private', 'public'],
+      default: 'private',
+    },
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

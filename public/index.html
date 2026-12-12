@@ -76,6 +76,12 @@
             <label>Description
               <textarea id="projDesc" rows="2" placeholder="Short summary"></textarea>
             </label>
+            <label>Visibility
+              <select id="projVisibility" class="genre-select">
+                <option value="private">Private (only you and admins)</option>
+                <option value="public">Public (everyone can view)</option>
+              </select>
+            </label>
             <button type="submit" class="btn btn-primary">Create</button>
           </form>
         </div>
@@ -144,6 +150,12 @@
           <form id="editForm" class="form">
             <label>Description
               <textarea id="editDesc" rows="2"></textarea>
+            </label>
+            <label>Visibility
+              <select id="editVisibility" class="genre-select">
+                <option value="private">Private (only you and admins)</option>
+                <option value="public">Public (everyone can view)</option>
+              </select>
             </label>
             <button type="submit" class="btn btn-primary small">Save changes</button>
           </form>

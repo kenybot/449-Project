@@ -43,6 +43,7 @@ async function seedProjects(admin) {
     genre: 'Survival',
     description: 'A survival game about brewing potions and managing supplies.',
     owner: admin ? admin._id : null,
+    visibility: 'public',
     nodes: [
       { id: 'game_manager', type: 'Class', label: 'GameManager', connections: ['inventory', 'brewing'] },
       { id: 'inventory', type: 'Class', label: 'InventoryManager', connections: ['container'] },

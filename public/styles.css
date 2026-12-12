@@ -209,6 +209,8 @@ body {
   font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 8px;
   background: rgba(58, 210, 159, 0.15); color: var(--ok); vertical-align: middle;
 }
+.tag.vis-private { background: rgba(255, 184, 108, 0.15); color: #ffb86c; }
+.tag.vis-public { background: rgba(108, 123, 255, 0.18); color: var(--primary-hover); }
 .note { font-size: 12px; font-style: italic; }
 
 /* Segmented filter (All / Mine) */

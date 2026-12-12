@@ -52,6 +52,7 @@ const createProjectRules = [
   body('genre').optional().trim().isLength({ max: 50 }).withMessage('Genre must be at most 50 characters'),
   body('description').optional().trim().isLength({ max: 2000 })
     .withMessage('Description must be at most 2000 characters'),
+  body('visibility').optional().isIn(['private', 'public']).withMessage('visibility must be "private" or "public"'),
   ...nodesRule('nodes'),
 ];
 
@@ -62,6 +63,7 @@ const updateProjectRules = [
   body('genre').optional().trim().isLength({ max: 50 }).withMessage('Genre must be at most 50 characters'),
   body('description').optional().trim().isLength({ max: 2000 })
     .withMessage('Description must be at most 2000 characters'),
+  body('visibility').optional().isIn(['private', 'public']).withMessage('visibility must be "private" or "public"'),
   ...nodesRule('nodes'),
 ];
 
