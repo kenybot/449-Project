@@ -332,7 +332,7 @@ function renderGraph(nodes) {
   });
   const hint = document.createElement('span');
   hint.className = 'graph-hint';
-  hint.textContent = 'Click the graph to enlarge';
+  hint.textContent = '🔍 Click the graph to enlarge';
   legend.appendChild(hint);
   wrap.appendChild(legend);
 
@@ -1053,9 +1053,9 @@ async function loadAdmin() {
     const [{ stats }, { users }] = await Promise.all([api('/api/admin/stats'), api('/api/admin/users')]);
 
     $('adminStats').innerHTML = `
-      <span class="stat-pill"><b>${stats.users}</b> users</span>
-      <span class="stat-pill"><b>${stats.admins}</b> admins</span>
-      <span class="stat-pill"><b>${stats.projects}</b> projects</span>
+      <span class="stat-pill"><b>${stats.users}</b> ${plural(stats.users, 'user')}</span>
+      <span class="stat-pill"><b>${stats.admins}</b> ${plural(stats.admins, 'admin')}</span>
+      <span class="stat-pill"><b>${stats.projects}</b> ${plural(stats.projects, 'project')}</span>
       <span class="stat-pill"><b>${stats.onlineSockets}</b> online</span>`;
 
     const list = $('userList');
@@ -1067,7 +1067,7 @@ async function loadAdmin() {
       li.innerHTML = `
         <div class="ui-main">
           <div class="pt">${escapeHtml(u.name)}${self ? ' <span class="tag">you</span>' : ''}</div>
-          <div class="pg">${escapeHtml(u.email)} · ${u.projectCount} project(s)</div>
+          <div class="pg">${escapeHtml(u.email)} · ${u.projectCount} ${plural(u.projectCount, 'project')}</div>
         </div>
         <div class="ui-actions">
           <select aria-label="Role for ${escapeHtml(u.name)}" ${self ? 'disabled' : ''}>
@@ -1092,7 +1092,7 @@ async function loadAdmin() {
       const removeBtn = li.querySelector('button');
       if (removeBtn) {
         removeBtn.onclick = async () => {
-          if (!confirm(`Remove ${u.name} and their ${u.projectCount} project(s)? This cannot be undone.`)) return;
+          if (!confirm(`Remove ${u.name} and their ${u.projectCount} ${plural(u.projectCount, 'project')}? This cannot be undone.`)) return;
           try {
             const res = await api(`/api/admin/users/${u.id}`, { method: 'DELETE' });
             toast(res.message);
@@ -1113,6 +1113,10 @@ async function loadAdmin() {
 $('adminRefreshBtn').onclick = loadAdmin;
 
 // ---------- utils ----------
+function plural(n, word) {
+  return n === 1 ? word : `${word}s`;
+}
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
